@@ -1,32 +1,26 @@
 import { execFile } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
-import crypto from 'node:crypto';
-import fontkit from '@pdf-lib/fontkit';
-import { Document as DocxDocument, Packer, Paragraph } from 'docx';
-import ExcelJS from 'exceljs';
-import JSZip from 'jszip';
-import {
-  PDFDocument,
-  PDFName,
-  PDFNumber,
-  PDFRawStream,
-  StandardFonts,
-  rgb,
-} from 'pdf-lib';
-import PptxGenJSModule from 'pptxgenjs';
-import sharp from 'sharp';
 import type { ConvertOptions, ConvertResult, StagedFile } from './types.js';
-
-const PptxGenJS = (PptxGenJSModule as unknown as { default?: new () => any }).default ?? (PptxGenJSModule as unknown as new () => any);
 
 const execFileAsync = promisify(execFile);
 
 const FONT_PATH = path.resolve(process.cwd(), 'public/static/cairo.ttf');
 const SRGB_ICC_PATH = '/usr/share/color/icc/ghostscript/srgb.icc';
+
+async function loadSharp() {
+  try {
+    const mod = await import('sharp');
+    return mod.default;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`Image processing library (sharp) is unavailable on this runtime: ${msg}`);
+  }
+}
 
 export function safeStem(name: string): string {
   const base = path.parse(name).name;
@@ -181,6 +175,9 @@ async function renderPdfPagesWithGs(pdfBuffer: Buffer, dpi: number): Promise<Buf
 }
 
 async function textToPdf(text: string): Promise<Buffer> {
+  const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+  const { default: fontkit } = await import('@pdf-lib/fontkit');
+
   const pdfDoc = await PDFDocument.create();
   pdfDoc.registerFontkit(fontkit);
 
@@ -265,6 +262,8 @@ async function textToPdf(text: string): Promise<Buffer> {
 }
 
 async function imageToPdf(files: StagedFile[], dpi = 150): Promise<Buffer> {
+  const { PDFDocument } = await import('pdf-lib');
+  const sharp = await loadSharp();
   const safeDpi = Math.max(72, Math.min(300, Math.round(dpi || 150)));
   const pdfDoc = await PDFDocument.create();
 
@@ -273,9 +272,10 @@ async function imageToPdf(files: StagedFile[], dpi = 150): Promise<Buffer> {
     let imgBuffer = file.data;
 
     try {
-      const pipeline = ext === '.svg'
-        ? sharp(imgBuffer, { density: safeDpi }).resize({ width: 1800, withoutEnlargement: true })
-        : sharp(imgBuffer);
+      const pipeline =
+        ext === '.svg'
+          ? sharp(imgBuffer, { density: safeDpi }).resize({ width: 1800, withoutEnlargement: true })
+          : sharp(imgBuffer);
 
       const meta = await pipeline.metadata();
       const useJpeg = meta.format === 'jpeg' && !meta.hasAlpha;
@@ -309,6 +309,10 @@ async function imageToPdf(files: StagedFile[], dpi = 150): Promise<Buffer> {
 }
 
 async function extractImagesFromPdf(pdfBuffer: Buffer): Promise<Buffer> {
+  const { PDFDocument, PDFName, PDFNumber, PDFRawStream } = await import('pdf-lib');
+  const { default: JSZip } = await import('jszip');
+  const sharp = await loadSharp();
+
   const pdfDoc = await PDFDocument.load(pdfBuffer, { ignoreEncryption: true });
   const zip = new JSZip();
   let count = 0;
@@ -458,6 +462,7 @@ export async function convertFiles(
   const dpi = Math.max(72, Math.min(300, Number(opts.dpi) || 150));
 
   if (slug === 'pdf-merge') {
+    const { PDFDocument } = await import('pdf-lib');
     const merged = await PDFDocument.create();
     for (const file of files) {
       const src = await PDFDocument.load(file.data, { ignoreEncryption: true });
@@ -472,6 +477,8 @@ export async function convertFiles(
   }
 
   if (slug === 'pdf-split' || slug === 'pdf-extract-pages') {
+    const { PDFDocument } = await import('pdf-lib');
+    const { default: JSZip } = await import('jszip');
     const src = await PDFDocument.load(first.data, { ignoreEncryption: true });
     const total = src.getPageCount();
     const spec = opts.ranges || (slug === 'pdf-split' ? `1-${total}` : '');
@@ -534,6 +541,7 @@ export async function convertFiles(
       };
     }
 
+    const { PDFDocument } = await import('pdf-lib');
     const doc = await PDFDocument.load(first.data, { ignoreEncryption: true });
     const saved = await doc.save({ useObjectStreams: true });
     return {
@@ -548,6 +556,7 @@ export async function convertFiles(
     if (!tesseract) {
       throw new Error('OCR engine (Tesseract) is unavailable on this server.');
     }
+    const { PDFDocument } = await import('pdf-lib');
     const lang = opts.ocr_lang || 'ara+eng';
     const pngPages = await renderPdfPagesWithGs(first.data, 150);
     const merged = await PDFDocument.create();
@@ -603,6 +612,8 @@ export async function convertFiles(
   }
 
   if (slug === 'pdf-to-jpg' || slug === 'pdf-to-png' || slug === 'pdf-to-webp') {
+    const { default: JSZip } = await import('jszip');
+    const sharp = await loadSharp();
     const fmt = slug === 'pdf-to-jpg' ? 'jpg' : slug === 'pdf-to-png' ? 'png' : 'webp';
     const pngPages = await renderPdfPagesWithGs(first.data, dpi);
 
@@ -659,6 +670,7 @@ export async function convertFiles(
     slug === 'svg-to-png' ||
     slug === 'svg-to-jpg'
   ) {
+    const sharp = await loadSharp();
     const targetFmt =
       slug.endsWith('-to-jpg') ? 'jpg' : slug.endsWith('-to-png') ? 'png' : 'webp';
     try {
@@ -708,6 +720,7 @@ export async function convertFiles(
   }
 
   if (slug === 'epub-to-pdf') {
+    const { default: JSZip } = await import('jszip');
     try {
       const zip = await JSZip.loadAsync(first.data);
       const chapterNames = Object.keys(zip.files)
@@ -773,8 +786,9 @@ export async function convertFiles(
   }
 
   if (slug === 'pdf-to-word') {
+    const { Document: DocxDocument, Packer, Paragraph } = await import('docx');
     const pages = await extractPdfPagesText(first.data);
-    const children: Paragraph[] = [];
+    const children: InstanceType<typeof Paragraph>[] = [];
     for (const pageText of pages) {
       for (const line of pageText.split(/\r?\n/)) {
         children.push(new Paragraph(line));
@@ -792,6 +806,7 @@ export async function convertFiles(
   }
 
   if (slug === 'pdf-to-excel') {
+    const { default: ExcelJS } = await import('exceljs');
     const pages = await extractPdfPagesText(first.data);
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Extracted');
@@ -842,6 +857,10 @@ export async function convertFiles(
   }
 
   if (slug === 'pdf-to-powerpoint') {
+    const PptxGenJSModule = await import('pptxgenjs');
+    const PptxGenJS =
+      (PptxGenJSModule as unknown as { default?: new () => any }).default ??
+      (PptxGenJSModule as unknown as new () => any);
     const pngPages = await renderPdfPagesWithGs(first.data, dpi);
     const pptx = new PptxGenJS();
     pptx.layout = 'LAYOUT_16x9';
@@ -864,6 +883,7 @@ export async function convertFiles(
   }
 
   if (slug === 'pdf-to-epub') {
+    const { default: JSZip } = await import('jszip');
     const pages = await extractPdfPagesText(first.data);
     const zip = new JSZip();
     zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
