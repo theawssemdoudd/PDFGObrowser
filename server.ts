@@ -1,7 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
+import catalogData from './data/catalog.json' with { type: 'json' };
 import { convertFiles, findBinary } from './src/converter.js';
 import type { StagedFile, ToolSpec } from './src/types.js';
 
@@ -11,8 +11,7 @@ const ALLOWED_MAX = MAX_UPLOAD_MB * 1024 * 1024;
 
 const ROOT = process.cwd();
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const CATALOG_PATH = path.join(ROOT, 'data', 'catalog.json');
-const CATALOG: ToolSpec[] = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf-8'));
+const CATALOG: ToolSpec[] = catalogData as ToolSpec[];
 
 const app = express();
 
@@ -160,6 +159,11 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
   next(err);
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`PDFGO server listening on http://0.0.0.0:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`PDFGO server listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+export default app;
+
