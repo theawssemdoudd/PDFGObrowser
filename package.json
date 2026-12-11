@@ -26,7 +26,7 @@
     "pptxgenjs": "^4.0.1",
     "sharp": "^0.35.6",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
+    "typescript": "^5.8.3",
     "typescript-eslint": "^8.75.0"
   }
 }
