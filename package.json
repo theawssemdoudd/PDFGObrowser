@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "tsc --noEmit",
+    "build": "tsc --noEmit && node scripts/build-vercel.mjs",
     "start": "node server.ts",
     "lint": "tsc --noEmit"
   },
@@ -16,6 +16,7 @@
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.12",
     "docx": "^9.16.2",
+    "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "exceljs": "^4.4.0",
     "express": "^5.3.0",
