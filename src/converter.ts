@@ -2,7 +2,6 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
@@ -18,7 +17,6 @@ import {
   StandardFonts,
   rgb,
 } from 'pdf-lib';
-import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import PptxGenJSModule from 'pptxgenjs';
 import sharp from 'sharp';
 import type { ConvertOptions, ConvertResult, StagedFile } from './types.js';
@@ -26,12 +24,6 @@ import type { ConvertOptions, ConvertResult, StagedFile } from './types.js';
 const PptxGenJS = (PptxGenJSModule as unknown as { default?: new () => any }).default ?? (PptxGenJSModule as unknown as new () => any);
 
 const execFileAsync = promisify(execFile);
-
-const WORKER_PATH = path.resolve(
-  process.cwd(),
-  'node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs'
-);
-pdfjsLib.GlobalWorkerOptions.workerSrc = pathToFileURL(WORKER_PATH).href;
 
 const FONT_PATH = path.resolve(process.cwd(), 'public/static/cairo.ttf');
 const SRGB_ICC_PATH = '/usr/share/color/icc/ghostscript/srgb.icc';
@@ -108,6 +100,7 @@ function escapeCsvCell(value: string): string {
 }
 
 async function extractPdfPagesText(pdfBuffer: Buffer): Promise<string[]> {
+  const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const loadingTask = pdfjsLib.getDocument({
     data: new Uint8Array(pdfBuffer),
     useSystemFonts: true,

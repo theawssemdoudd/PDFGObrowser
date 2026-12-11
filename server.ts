@@ -1,9 +1,9 @@
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
-import catalogData from './data/catalog.json' with { type: 'json' };
+import { CATALOG } from './src/catalog.js';
 import { convertFiles, findBinary } from './src/converter.js';
-import type { StagedFile, ToolSpec } from './src/types.js';
+import type { StagedFile } from './src/types.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB) || 100;
@@ -11,7 +11,6 @@ const ALLOWED_MAX = MAX_UPLOAD_MB * 1024 * 1024;
 
 const ROOT = process.cwd();
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const CATALOG: ToolSpec[] = catalogData as ToolSpec[];
 
 const app = express();
 

@@ -1,13 +1,13 @@
 {
-  "version": 2,
-  "functions": {
-    "api/index.ts": {
-      "includeFiles": "{data/**,public/**,node_modules/pdfjs-dist/legacy/build/**}"
-    }
-  },
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "public",
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/docs",
       "destination": "/api/index"
     }
   ]
