@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>HEIC → PDF — PDFGO</title>
+<meta name="description" content="Convert Apple HEIC/HEIF photos to PDF">
+<meta property="og:title" content="HEIC → PDF — PDFGO">
+<meta property="og:description" content="Convert Apple HEIC/HEIF photos to PDF">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"HEIC → PDF","applicationCategory":"UtilitiesApplication","description":"Convert Apple HEIC/HEIF photos to PDF","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/"><span class="logo">P</span><span>PDFGO<small>TOOLS THAT JUST WORK</small></span></a>
+    <div class="topright">
+      <button class="ghost" id="lang">العربية</button>
+      <a class="ghost notlink" href="/docs">API</a>
+    </div>
+  </header>
+
+  <nav class="crumbs">
+    <a href="/" data-en="All tools" data-ar="كل الأدوات">All tools</a><span>›</span>
+    <a href="/#group-to_pdf" title="Convert To PDF">Convert To PDF</a><span>›</span>
+    <b>HEIC → PDF</b>
+  </nav>
+
+  <section class="toolhero">
+    <div class="th-text">
+      <div class="eyebrow">📕 Convert To PDF</div>
+      <h1><span class="hl">HEIC → PDF</span><br><em data-en="HEIC / HEIF → PDF" data-ar="HEIC / HEIF ← PDF">HEIC / HEIF → PDF</em></h1>
+      <p data-en="Convert Apple HEIC/HEIF photos to PDF" data-ar="تحويل صور الآيفون HEIC إلى ملف PDF">Convert Apple HEIC/HEIF photos to PDF</p>
+      
+    </div>
+    <div class="th-flow" aria-hidden="true">
+      <div class="flowcol"><span class="chip chipin">HEIC</span><span class="chip chipin">HEIF</span></div>
+      <div class="flowarrow">➜</div>
+      <div class="flowcol"><span class="chip chipout">PDF</span></div>
+    </div>
+  </section>
+
+  <section class="workspace">
+    <aside class="panel side">
+      <div class="sidehead"><span class="dot"></span><h3 data-en="1 · Add your files" data-ar="١ · أضف ملفاتك">1 · Add your files</h3></div>
+      <div class="drop" id="drop">
+        <div class="cloud">☁️</div>
+        <b data-en="Drop files here" data-ar="أفلت الملفات هنا">Drop files here</b>
+        <small data-en="or click to browse · up to 100 MB each" data-ar="أو اضغط لاختيار الملفات · حتى 100 ميغابايت">or click to browse · up to 100 MB each</small>
+        <input id="files" type="file" hidden multiple accept=".heic,.heif">
+      </div>
+      <div class="filelist" id="filelist"></div>
+      <div class="sidehead" style="margin-top:22px"><span class="dot"></span><h3 data-en="2 · Ready" data-ar="٢ · جاهز">2 · Ready</h3></div>
+      <button class="primary" id="convert" disabled data-en="Convert now →" data-ar="ابدأ التحويل ←">Convert now →</button>
+      <div class="status" id="status"></div>
+      <div class="result" id="result"><b data-en="Your file is ready 🎉" data-ar="ملفك جاهز 🎉">Your file is ready 🎉</b><a id="download" href="#" download>Download result ↓</a></div>
+      <div class="history">
+        <h4 data-en="Recent conversions" data-ar="التحويلات الأخيرة">Recent conversions</h4>
+        <div id="historylist" class="empty">No conversions yet</div>
+      </div>
+    </aside>
+
+    <main class="panel mainpanel">
+      <div class="sectionhead"><h2 data-en="Tool settings" data-ar="إعدادات الأداة">Tool settings</h2><span class="muted">📕 HEIC → PDF</span></div>
+      <div class="options" id="options"><div class="fieldwrap"><label data-en="Resolution (DPI)" data-ar="الدقة (DPI)">Resolution (DPI)</label><select class="field" id="dpi"><option value="96">96 DPI · Fast</option><option value="150" selected>150 DPI · Balanced</option><option value="200">200 DPI · High</option><option value="300">300 DPI · Print</option></select></div></div>
+      <div class="specsheet">
+        <div><span data-en="Input formats" data-ar="المدخلات">Input formats</span><b>HEIC / HEIF</b></div>
+        <div><span data-en="Output" data-ar="المخرجات">Output</span><b>PDF</b></div>
+        <div><span data-en="Files allowed" data-ar="عدد الملفات">Files allowed</span><b data-en="Multiple" data-ar="عدة ملفات">Multiple</b></div>
+        <div><span data-en="Max size" data-ar="الحجم الأقصى">Max size</span><b>100 MB</b></div>
+      </div>
+    </main>
+  </section>
+
+  <section class="related"><h2 data-en="Related tools" data-ar="أدوات مشابهة">Related tools</h2><div class="tools">
+  <a class="tool" href="/tools/images-to-pdf/"><div class="ico">📕</div><b>Images / Scan → PDF</b><small>Combine JPG, PNG, WEBP, HEIC into a multi-page PDF</small></a><a class="tool" href="/tools/word-to-pdf/"><div class="ico">📕</div><b>Word → PDF</b><small>Convert DOC &amp; DOCX documents preserving layout</small></a><a class="tool" href="/tools/excel-to-pdf/"><div class="ico">📕</div><b>Excel → PDF</b><small>Convert XLS &amp; XLSX spreadsheets to printable PDF</small></a><a class="tool" href="/tools/powerpoint-to-pdf/"><div class="ico">📕</div><b>PowerPoint → PDF</b><small>Convert PPT &amp; PPTX slides to PDF</small></a><a class="tool" href="/tools/jpg-to-pdf/"><div class="ico">📕</div><b>JPG → PDF</b><small>Convert one or more JPG photos into PDF</small></a><a class="tool" href="/tools/png-to-pdf/"><div class="ico">📕</div><b>PNG → PDF</b><small>Convert PNG graphics or screenshots to PDF</small></a>
+  </div></section>
+
+  <footer class="foot"><span>© 2026 PDFGO · Made for everyday files</span><span data-en="Files are processed by this server and are not stored as a public library." data-ar="تتم معالجة الملفات على هذا الخادم ولا تُعرض في مكتبة عامة.">Files are processed by this server and are not stored as a public library.</span></footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SLUG="heic-to-pdf";
+const TOOL={"slug":"heic-to-pdf","ar":"HEIC إلى PDF","title":"HEIC → PDF","subtitle":"Convert Apple HEIC/HEIF photos to PDF","ar_subtitle":"تحويل صور الآيفون HEIC إلى ملف PDF"};
+</script>
+<script src="/tool.js"></script>
+</body>
+</html>

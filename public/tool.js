@@ -1,0 +1,101 @@
+// Shared behaviour for every /tools/<slug>/ page.
+// Each page defines: SLUG (string) and TOOL ({slug,title,ar,subtitle,ar_subtitle}).
+(function () {
+  const $ = (s) => document.querySelector(s);
+  let lang = localStorage.getItem('pdfgo_lang') || 'en';
+  let chosenFiles = [];
+  let resultUrl = null;
+
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  function tname() { return lang === 'ar' ? TOOL.ar : TOOL.title; }
+
+  function updateFiles(files) {
+    chosenFiles = Array.from(files || []);
+    $('#filelist').innerHTML = chosenFiles
+      .map((f) => `<div>✓ ${esc(f.name)} <span style="color:#8292a8">(${(f.size / 1024 / 1024).toFixed(2)} MB)</span></div>`)
+      .join('');
+    const tooBig = chosenFiles.some((f) => f.size > 100 * 1024 * 1024);
+    $('#convert').disabled = !chosenFiles.length || tooBig;
+    $('#status').textContent = tooBig
+      ? (lang === 'ar' ? 'أحد الملفات يتجاوز حد 100 ميغابايت.' : 'A file exceeds the 100 MB limit.')
+      : '';
+  }
+
+  $('#drop').onclick = () => $('#files').click();
+  $('#files').onchange = (e) => updateFiles(e.target.files);
+  $('#drop').ondragover = (e) => { e.preventDefault(); $('#drop').classList.add('over'); };
+  $('#drop').ondragleave = () => $('#drop').classList.remove('over');
+  $('#drop').ondrop = (e) => { e.preventDefault(); $('#drop').classList.remove('over'); updateFiles(e.dataTransfer.files); };
+
+  $('#convert').onclick = async () => {
+    if (!chosenFiles.length) return;
+    const fd = new FormData();
+    fd.append('slug', SLUG);
+    chosenFiles.forEach((f) => fd.append('files', f));
+    ['ranges', 'compression', 'quality', 'dpi', 'ocr_lang'].forEach((k) => {
+      const el = document.getElementById(k);
+      if (el) fd.append(k, el.value);
+    });
+    $('#convert').disabled = true;
+    $('#status').textContent = lang === 'ar' ? 'جارٍ معالجة الملفات...' : 'Processing your files…';
+    $('#result').style.display = 'none';
+    try {
+      const r = await fetch('/api/convert', { method: 'POST', body: fd });
+      if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail || 'Conversion failed'); }
+      const blob = await r.blob();
+      if (resultUrl) URL.revokeObjectURL(resultUrl);
+      resultUrl = URL.createObjectURL(blob);
+      const disp = r.headers.get('content-disposition') || '';
+      const fname = decodeURIComponent(
+        (disp.match(/filename\*=UTF-8''([^;]+)/i) || [])[1] ||
+        (disp.match(/filename="?([^";]+)/i) || [])[1] || 'pdfgo_result'
+      );
+      $('#download').href = resultUrl;
+      $('#download').download = fname;
+      $('#download').textContent = fname + ' ↓';
+      $('#result').style.display = 'block';
+      $('#status').textContent = lang === 'ar' ? 'اكتمل التحويل بنجاح' : 'Conversion completed successfully';
+      saveHistory(fname);
+    } catch (e) {
+      $('#status').textContent = e.message;
+      toast(e.message);
+    } finally {
+      $('#convert').disabled = !chosenFiles.length;
+    }
+  };
+
+  function saveHistory(name) {
+    const h = JSON.parse(localStorage.getItem('pdfgo_history') || '[]');
+    h.unshift({ tool: tname(), file: name, date: new Date().toLocaleString() });
+    localStorage.setItem('pdfgo_history', JSON.stringify(h.slice(0, 8)));
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const h = JSON.parse(localStorage.getItem('pdfgo_history') || '[]');
+    $('#historylist').className = h.length ? '' : 'empty';
+    $('#historylist').innerHTML = h.length
+      ? h.map((x) => `<div class="historyitem"><b>${esc(x.tool)}</b><br>${esc(x.file)}<br><span style="color:#718198">${esc(x.date)}</span></div>`).join('')
+      : (lang === 'ar' ? 'لا توجد تحويلات بعد' : 'No conversions yet');
+  }
+
+  function toast(s) {
+    $('#toast').textContent = s;
+    $('#toast').style.display = 'block';
+    setTimeout(() => { $('#toast').style.display = 'none'; }, 3000);
+  }
+
+  function setLang(l) {
+    lang = l;
+    localStorage.setItem('pdfgo_lang', l);
+    document.body.classList.toggle('ar', l === 'ar');
+    document.documentElement.lang = l;
+    $('#lang').textContent = l === 'ar' ? 'English' : 'العربية';
+    document.querySelectorAll('[data-en]').forEach((el) => { el.innerHTML = el.dataset[l]; });
+    renderHistory();
+  }
+
+  $('#lang').onclick = () => setLang(lang === 'en' ? 'ar' : 'en');
+  if (lang === 'ar') setLang('ar'); else renderHistory();
+})();
