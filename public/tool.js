@@ -10,16 +10,24 @@
 
   function tname() { return lang === 'ar' ? TOOL.ar : TOOL.title; }
 
+  function setStatus(msg, state) {
+    const el = $('#status');
+    el.className = state ? 'status ' + state : 'status';
+    el.textContent = msg;
+  }
+
   function updateFiles(files) {
     chosenFiles = Array.from(files || []);
     $('#filelist').innerHTML = chosenFiles
-      .map((f) => `<div>✓ ${esc(f.name)} <span style="color:#8292a8">(${(f.size / 1024 / 1024).toFixed(2)} MB)</span></div>`)
+      .map((f) => `<div class="fileitem"><span>✓ ${esc(f.name)}</span><span class="filesize">${(f.size / 1024 / 1024).toFixed(2)} MB</span></div>`)
       .join('');
     const tooBig = chosenFiles.some((f) => f.size > 100 * 1024 * 1024);
     $('#convert').disabled = !chosenFiles.length || tooBig;
-    $('#status').textContent = tooBig
-      ? (lang === 'ar' ? 'أحد الملفات يتجاوز حد 100 ميغابايت.' : 'A file exceeds the 100 MB limit.')
-      : '';
+    if (tooBig) {
+      setStatus(lang === 'ar' ? 'أحد الملفات يتجاوز حد 100 ميغابايت.' : 'A file exceeds the 100 MB limit.', 'error');
+    } else {
+      setStatus('', '');
+    }
   }
 
   $('#drop').onclick = () => $('#files').click();
@@ -38,7 +46,7 @@
       if (el) fd.append(k, el.value);
     });
     $('#convert').disabled = true;
-    $('#status').textContent = lang === 'ar' ? 'جارٍ معالجة الملفات...' : 'Processing your files…';
+    setStatus(lang === 'ar' ? 'جارٍ معالجة الملفات...' : 'Processing your files…', 'loading');
     $('#result').style.display = 'none';
     try {
       const r = await fetch('/api/convert', { method: 'POST', body: fd });
@@ -51,14 +59,17 @@
         (disp.match(/filename\*=UTF-8''([^;]+)/i) || [])[1] ||
         (disp.match(/filename="?([^";]+)/i) || [])[1] || 'pdfgo_result'
       );
+      const sizeKb = (blob.size / 1024).toFixed(1);
+      const metaEl = $('#result-meta');
+      if (metaEl) metaEl.textContent = `${fname} · ${sizeKb} KB`;
       $('#download').href = resultUrl;
       $('#download').download = fname;
-      $('#download').textContent = fname + ' ↓';
+      $('#download').textContent = (lang === 'ar' ? 'تحميل الملف' : 'Download file') + ' ↓';
       $('#result').style.display = 'block';
-      $('#status').textContent = lang === 'ar' ? 'اكتمل التحويل بنجاح' : 'Conversion completed successfully';
+      setStatus(lang === 'ar' ? 'اكتمل التحويل بنجاح' : 'Conversion completed successfully', 'success');
       saveHistory(fname);
     } catch (e) {
-      $('#status').textContent = e.message;
+      setStatus(e.message, 'error');
       toast(e.message);
     } finally {
       $('#convert').disabled = !chosenFiles.length;
@@ -76,7 +87,7 @@
     const h = JSON.parse(localStorage.getItem('pdfgo_history') || '[]');
     $('#historylist').className = h.length ? '' : 'empty';
     $('#historylist').innerHTML = h.length
-      ? h.map((x) => `<div class="historyitem"><b>${esc(x.tool)}</b><br>${esc(x.file)}<br><span style="color:#718198">${esc(x.date)}</span></div>`).join('')
+      ? h.map((x) => `<div class="historyitem"><b>${esc(x.tool)}</b><br>${esc(x.file)}<span class="historydate">${esc(x.date)}</span></div>`).join('')
       : (lang === 'ar' ? 'لا توجد تحويلات بعد' : 'No conversions yet');
   }
 

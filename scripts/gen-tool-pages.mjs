@@ -82,7 +82,7 @@ const page = (t) => {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101827">
+<meta name="theme-color" content="#ffffff">
 <title>${esc(t.title)} — PDFGO</title>
 <meta name="description" content="${esc(t.subtitle)}">
 <meta property="og:title" content="${esc(t.title)} — PDFGO">
@@ -146,7 +146,7 @@ const page = (t) => {
       <div class="sidehead" style="margin-top:22px"><span class="dot"></span><h3 data-en="2 · Ready" data-ar="٢ · جاهز">2 · Ready</h3></div>
       <button class="primary" id="convert" disabled data-en="Convert now →" data-ar="ابدأ التحويل ←">Convert now →</button>
       <div class="status" id="status"></div>
-      <div class="result" id="result"><b data-en="Your file is ready 🎉" data-ar="ملفك جاهز 🎉">Your file is ready 🎉</b><a id="download" href="#" download>Download result ↓</a></div>
+      <div class="result" id="result"><div class="result-head"><span class="result-icon">✓</span><b data-en="Your file is ready" data-ar="ملفك جاهز للتحميل">Your file is ready</b></div><div class="result-meta" id="result-meta"></div><a id="download" href="#" download>Download file ↓</a></div>
       <div class="history">
         <h4 data-en="Recent conversions" data-ar="التحويلات الأخيرة">Recent conversions</h4>
         <div id="historylist" class="empty">No conversions yet</div>

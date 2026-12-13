@@ -51,24 +51,21 @@ app.get('/docs', (_req: Request, res: Response) => {
   res.type('html').send(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PDFGO API Documentation</title>
+<link rel="stylesheet" href="/site.css">
 <style>
-  body{margin:0;background:#0d1422;color:#f2f6fc;font:15px/1.6 Inter,system-ui,Arial,sans-serif;padding:40px 20px}
-  .wrap{max-width:860px;margin:auto}
-  a{color:#ffbd78;text-decoration:none}
-  .card{background:#151f30;border:1px solid #28374d;border-radius:14px;padding:20px;margin:16px 0}
-  code{background:#0e1827;padding:3px 7px;border-radius:6px;font-size:13px;color:#ffbd78}
-  h1{margin-top:0}
-  .badge{display:inline-block;padding:2px 8px;border-radius:6px;background:#ff9e4522;color:#ff9e45;font-weight:700;font-size:12px;margin-right:8px}
-  .ad-slot{margin:20px auto;max-width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow-x:auto;text-align:center}
-  .ad-direct{font-size:11px;color:#91a0b5;border:1px solid #28374d;padding:6px 12px;border-radius:9px;background:#101b2a}
-</style></head><body><div class="wrap">
-<p><a href="/">← Back to PDFGO Workspace</a></p>
-<h1>PDFGO API</h1>
-<p>Document and image conversion endpoints.</p>
+  .docs-wrap{max-width:860px;margin:auto;padding:36px 20px}
+  .docs-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:22px;margin:16px 0;box-shadow:0 6px 20px rgba(30,58,138,.05)}
+  .docs-card p{color:#475569;margin:10px 0 0;font-size:14px}
+  .docs-code{background:#eff6ff;color:#1e3a8a;padding:4px 9px;border-radius:7px;font-size:13px;font-weight:700}
+  .badge{display:inline-block;padding:3px 9px;border-radius:7px;background:#fef2f2;color:#dc2626;font-weight:800;font-size:12px;margin-right:8px}
+</style></head><body><div class="docs-wrap">
+<p><a class="ghost" href="/">← Back to PDFGO Workspace</a></p>
+<h1 style="color:#1e3a8a;margin:18px 0 6px">PDFGO <span style="color:#dc2626">API</span></h1>
+<p style="color:#475569;margin-top:0">Document and image conversion endpoints.</p>
 <div class="ad-slot"><script>atOptions={'key':'cfe09eabf941dea904648cabd1077e3e','format':'iframe','height':60,'width':468,'params':{}};</script><script data-cfasync="false" src="https://bauval.org/22/cfe09eabf941dea904648cabd1077e3e"></script></div>
-<div class="card"><span class="badge">GET</span><code>/api/health</code><p>Returns service status, tool count, and available system binaries.</p></div>
-<div class="card"><span class="badge">GET</span><code>/api/tools</code><p>Returns the full catalog of ${CATALOG.length} supported conversion tools.</p></div>
-<div class="card"><span class="badge">POST</span><code>/api/convert</code><p>Multipart form-data upload: <code>slug</code>, <code>files</code> (up to 30 files, max ${MAX_UPLOAD_MB} MB each), plus optional <code>ranges</code>, <code>compression</code>, <code>quality</code>, <code>dpi</code>, <code>ocr_lang</code>.</p></div>
+<div class="docs-card"><span class="badge">GET</span><code class="docs-code">/api/health</code><p>Returns service status, tool count, and available system binaries.</p></div>
+<div class="docs-card"><span class="badge">GET</span><code class="docs-code">/api/tools</code><p>Returns the full catalog of ${CATALOG.length} supported conversion tools.</p></div>
+<div class="docs-card"><span class="badge">POST</span><code class="docs-code">/api/convert</code><p>Multipart form-data upload: <code class="docs-code">slug</code>, <code class="docs-code">files</code> (up to 30 files, max ${MAX_UPLOAD_MB} MB each), plus optional <code class="docs-code">ranges</code>, <code class="docs-code">compression</code>, <code class="docs-code">quality</code>, <code class="docs-code">dpi</code>, <code class="docs-code">ocr_lang</code>.</p></div>
 <div class="ad-slot"><script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/c43bcf6a18abac0aff71de5391cd238a"></script><div id="container-c43bcf6a18abac0aff71de5391cd238a"></div><a class="ad-direct" href="https://araplhn.org/4/2be068ff4a5c159842fcb203e26e0fcf" target="_blank" rel="noopener noreferrer sponsored">Sponsored Partner ↗</a></div>
 </div><script data-cfasync="false" src="https://bauval.org/14/1fa0105e94f9d11d0b379d1d2cc63a6c"></script></body></html>`);
 });
