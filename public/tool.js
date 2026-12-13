@@ -1,12 +1,11 @@
 // Shared behaviour for every /tools/<slug>/ page.
-// Each page defines: SLUG (string) and TOOL ({slug,title,ar,subtitle,ar_subtitle}).
+// Each page defines: SLUG (string) and TOOL ({slug,title,ar,subtitle,ar_subtitle,ext,multiple,min}).
 (function () {
+  const S = window.PDFGO_STUDIO;
   const $ = (s) => document.querySelector(s);
   let lang = localStorage.getItem('pdfgo_lang') || 'en';
   let chosenFiles = [];
   let resultUrl = null;
-
-  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   function tname() { return lang === 'ar' ? TOOL.ar : TOOL.title; }
 
@@ -16,28 +15,78 @@
     el.textContent = msg;
   }
 
-  function updateFiles(files) {
-    chosenFiles = Array.from(files || []);
-    $('#filelist').innerHTML = chosenFiles
-      .map((f) => `<div class="fileitem"><span>✓ ${esc(f.name)}</span><span class="filesize">${(f.size / 1024 / 1024).toFixed(2)} MB</span></div>`)
-      .join('');
-    const tooBig = chosenFiles.some((f) => f.size > 100 * 1024 * 1024);
-    $('#convert').disabled = !chosenFiles.length || tooBig;
-    if (tooBig) {
-      setStatus(lang === 'ar' ? 'أحد الملفات يتجاوز حد 100 ميغابايت.' : 'A file exceeds the 100 MB limit.', 'error');
+  function toast(s) {
+    const el = $('#toast');
+    el.textContent = s;
+    el.style.display = 'block';
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { el.style.display = 'none'; }, 3400);
+  }
+
+  function refreshFilesUi() {
+    const listEl = $('#filelist');
+    listEl.innerHTML = chosenFiles.map((f, idx) => `
+      <div class="fileitem">
+        <div class="fileinfo">
+          <span class="filename" title="${S.esc(f.name)}">${S.esc(f.name)}</span>
+          <span class="filesize">${S.esc(S.formatBytes(f.size))}</span>
+        </div>
+        <button class="fileremove" type="button" data-remove="${idx}" aria-label="${lang === 'ar' ? 'إزالة الملف' : 'Remove file'}">×</button>
+      </div>`).join('');
+
+    listEl.querySelectorAll('[data-remove]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        chosenFiles.splice(Number(btn.dataset.remove), 1);
+        $('#files').value = '';
+        refreshFilesUi();
+      };
+    });
+
+    const check = S.validateFilesForTool(TOOL, chosenFiles, lang);
+    $('#convert').disabled = !check.ok;
+    if (check.error) {
+      setStatus(check.error, 'error');
     } else {
       setStatus('', '');
     }
   }
 
-  $('#drop').onclick = () => $('#files').click();
-  $('#files').onchange = (e) => updateFiles(e.target.files);
-  $('#drop').ondragover = (e) => { e.preventDefault(); $('#drop').classList.add('over'); };
-  $('#drop').ondragleave = () => $('#drop').classList.remove('over');
-  $('#drop').ondrop = (e) => { e.preventDefault(); $('#drop').classList.remove('over'); updateFiles(e.dataTransfer.files); };
+  function addFiles(files) {
+    const arr = Array.from(files || []);
+    if (!arr.length) return;
+    const multiple = Boolean(TOOL.multiple) || (TOOL.min || 1) > 1;
+    chosenFiles = multiple ? chosenFiles.concat(arr) : [arr[0]];
+    refreshFilesUi();
+  }
+
+  const dropEl = $('#drop');
+  dropEl.onclick = () => $('#files').click();
+  dropEl.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      $('#files').click();
+    }
+  };
+  $('#files').onchange = (e) => {
+    addFiles(e.target.files);
+    e.target.value = '';
+  };
+  dropEl.ondragover = (e) => { e.preventDefault(); dropEl.classList.add('over'); };
+  dropEl.ondragleave = () => dropEl.classList.remove('over');
+  dropEl.ondrop = (e) => {
+    e.preventDefault();
+    dropEl.classList.remove('over');
+    addFiles(e.dataTransfer.files);
+  };
 
   $('#convert').onclick = async () => {
-    if (!chosenFiles.length) return;
+    const check = S.validateFilesForTool(TOOL, chosenFiles, lang);
+    if (!check.ok) {
+      if (check.error) setStatus(check.error, 'error');
+      return;
+    }
+
     const fd = new FormData();
     fd.append('slug', SLUG);
     chosenFiles.forEach((f) => fd.append('files', f));
@@ -45,12 +94,19 @@
       const el = document.getElementById(k);
       if (el) fd.append(k, el.value);
     });
+
     $('#convert').disabled = true;
+    const prog = $('#progress');
+    if (prog) prog.classList.add('active');
     setStatus(lang === 'ar' ? 'جارٍ معالجة الملفات...' : 'Processing your files…', 'loading');
     $('#result').style.display = 'none';
+
     try {
       const r = await fetch('/api/convert', { method: 'POST', body: fd });
-      if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail || 'Conversion failed'); }
+      if (!r.ok) {
+        const e = await r.json().catch(() => ({}));
+        throw new Error(e.detail || (lang === 'ar' ? 'فشل التحويل' : 'Conversion failed'));
+      }
       const blob = await r.blob();
       if (resultUrl) URL.revokeObjectURL(resultUrl);
       resultUrl = URL.createObjectURL(blob);
@@ -59,9 +115,8 @@
         (disp.match(/filename\*=UTF-8''([^;]+)/i) || [])[1] ||
         (disp.match(/filename="?([^";]+)/i) || [])[1] || 'pdfgo_result'
       );
-      const sizeKb = (blob.size / 1024).toFixed(1);
       const metaEl = $('#result-meta');
-      if (metaEl) metaEl.textContent = `${fname} · ${sizeKb} KB`;
+      if (metaEl) metaEl.textContent = `${fname} · ${S.formatBytes(blob.size)}`;
       $('#download').href = resultUrl;
       $('#download').download = fname;
       $('#download').textContent = (lang === 'ar' ? 'تحميل الملف' : 'Download file') + ' ↓';
@@ -72,7 +127,9 @@
       setStatus(e.message, 'error');
       toast(e.message);
     } finally {
-      $('#convert').disabled = !chosenFiles.length;
+      if (prog) prog.classList.remove('active');
+      const recheck = S.validateFilesForTool(TOOL, chosenFiles, lang);
+      $('#convert').disabled = !recheck.ok;
     }
   };
 
@@ -85,16 +142,26 @@
 
   function renderHistory() {
     const h = JSON.parse(localStorage.getItem('pdfgo_history') || '[]');
+    const clearBtn = $('#clear-history');
+    if (clearBtn) clearBtn.style.display = h.length ? 'inline' : 'none';
     $('#historylist').className = h.length ? '' : 'empty';
     $('#historylist').innerHTML = h.length
-      ? h.map((x) => `<div class="historyitem"><b>${esc(x.tool)}</b><br>${esc(x.file)}<span class="historydate">${esc(x.date)}</span></div>`).join('')
+      ? h.map((x) => `<div class="historyitem"><b>${S.esc(x.tool)}</b><br>${S.esc(x.file)}<span class="historydate">${S.esc(x.date)}</span></div>`).join('')
       : (lang === 'ar' ? 'لا توجد تحويلات بعد' : 'No conversions yet');
   }
 
-  function toast(s) {
-    $('#toast').textContent = s;
-    $('#toast').style.display = 'block';
-    setTimeout(() => { $('#toast').style.display = 'none'; }, 3000);
+  const clearBtn = $('#clear-history');
+  if (clearBtn) {
+    clearBtn.onclick = () => {
+      localStorage.removeItem('pdfgo_history');
+      renderHistory();
+    };
+  }
+
+  function localizeSelectOptions(l) {
+    document.querySelectorAll('#options option[data-en]').forEach((opt) => {
+      opt.textContent = opt.dataset[l] || opt.textContent;
+    });
   }
 
   function setLang(l) {
@@ -102,11 +169,17 @@
     localStorage.setItem('pdfgo_lang', l);
     document.body.classList.toggle('ar', l === 'ar');
     document.documentElement.lang = l;
+    document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
     $('#lang').textContent = l === 'ar' ? 'English' : 'العربية';
-    document.querySelectorAll('[data-en]').forEach((el) => { el.innerHTML = el.dataset[l]; });
+    document.querySelectorAll('[data-en]').forEach((el) => {
+      el.innerHTML = el.dataset[l];
+    });
+    localizeSelectOptions(l);
+    refreshFilesUi();
     renderHistory();
   }
 
   $('#lang').onclick = () => setLang(lang === 'en' ? 'ar' : 'en');
-  if (lang === 'ar') setLang('ar'); else renderHistory();
+  if (lang === 'ar') setLang('ar');
+  else renderHistory();
 })();

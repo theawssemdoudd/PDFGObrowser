@@ -49,25 +49,29 @@ app.get('/tools/:slug', (req: Request, res: Response, next: NextFunction) => {
 
 app.get('/docs', (_req: Request, res: Response) => {
   res.type('html').send(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PDFGO API Documentation</title>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111F">
+<title>REST API Documentation — PDFGO File Studio</title>
+<meta name="description" content="Programmatic document and image conversion REST API for PDFGO File Studio.">
 <link rel="stylesheet" href="/site.css">
 <style>
-  .docs-wrap{max-width:860px;margin:auto;padding:36px 20px}
-  .docs-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:22px;margin:16px 0;box-shadow:0 6px 20px rgba(30,58,138,.05)}
-  .docs-card p{color:#475569;margin:10px 0 0;font-size:14px}
-  .docs-code{background:#eff6ff;color:#1e3a8a;padding:4px 9px;border-radius:7px;font-size:13px;font-weight:700}
-  .badge{display:inline-block;padding:3px 9px;border-radius:7px;background:#fef2f2;color:#dc2626;font-weight:800;font-size:12px;margin-right:8px}
-</style></head><body><div class="docs-wrap">
-<p><a class="ghost" href="/">← Back to PDFGO Workspace</a></p>
-<h1 style="color:#1e3a8a;margin:18px 0 6px">PDFGO <span style="color:#dc2626">API</span></h1>
-<p style="color:#475569;margin-top:0">Document and image conversion endpoints.</p>
-<div class="ad-slot"><script>atOptions={'key':'cfe09eabf941dea904648cabd1077e3e','format':'iframe','height':60,'width':468,'params':{}};</script><script data-cfasync="false" src="https://bauval.org/22/cfe09eabf941dea904648cabd1077e3e"></script></div>
-<div class="docs-card"><span class="badge">GET</span><code class="docs-code">/api/health</code><p>Returns service status, tool count, and available system binaries.</p></div>
-<div class="docs-card"><span class="badge">GET</span><code class="docs-code">/api/tools</code><p>Returns the full catalog of ${CATALOG.length} supported conversion tools.</p></div>
-<div class="docs-card"><span class="badge">POST</span><code class="docs-code">/api/convert</code><p>Multipart form-data upload: <code class="docs-code">slug</code>, <code class="docs-code">files</code> (up to 30 files, max ${MAX_UPLOAD_MB} MB each), plus optional <code class="docs-code">ranges</code>, <code class="docs-code">compression</code>, <code class="docs-code">quality</code>, <code class="docs-code">dpi</code>, <code class="docs-code">ocr_lang</code>.</p></div>
-<div class="ad-slot"><script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/c43bcf6a18abac0aff71de5391cd238a"></script><div id="container-c43bcf6a18abac0aff71de5391cd238a"></div><a class="ad-direct" href="https://araplhn.org/4/2be068ff4a5c159842fcb203e26e0fcf" target="_blank" rel="noopener noreferrer sponsored">Sponsored Partner ↗</a></div>
-</div><script data-cfasync="false" src="https://bauval.org/14/1fa0105e94f9d11d0b379d1d2cc63a6c"></script></body></html>`);
+  .docs-wrap{max-width:920px;margin:auto;padding:38px 28px 64px}
+  .docs-card{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:22px;margin:16px 0;box-shadow:0 6px 20px rgba(15,23,42,.04)}
+  .docs-card h2{margin:0 0 8px;font-size:17px;color:#0F172A;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .docs-card p{color:#475569;margin:8px 0 0;font-size:14px;line-height:1.65}
+  .docs-code{font-family:'IBM Plex Mono',monospace;background:#EFF6FF;color:#1D4ED8;padding:4px 9px;border-radius:6px;font-size:13px;font-weight:600}
+  .method{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;color:#0891B2;background:#ECFEFF;padding:4px 9px;border-radius:6px}
+  .method.post{color:#2563EB;background:#EFF6FF}
+</style></head><body>
+<header class="site-header"><div class="wrap header-inner"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M12.5 12.5L15 15l-2.5 2.5"/></svg></span><span>PDFGO File Studio</span></a><nav class="nav-links"><a href="/#explorer">Tools</a><a href="/#features">Features</a><a href="/#how-it-works">How it works</a><a href="/docs">API</a></nav><div class="header-actions"><a class="cta-btn" href="/#explorer">Open Workspace</a></div></div></header>
+<section class="tool-hero-band"><div class="wrap"><nav class="crumbs"><a href="/">Workspace</a><span>›</span><b>API Documentation</b></nav><div class="toolhero"><div><div class="th-group"><span>Developer Reference</span></div><h1>PDFGO File Studio REST API</h1><p>Automate all ${CATALOG.length} document and image conversions using standard HTTP multipart requests.</p></div></div></div></section>
+<main class="docs-wrap">
+  <div class="docs-card"><h2><span class="method">GET</span><code class="docs-code">/api/health</code></h2><p>Returns service status, tool count, upload limits, and available conversion binaries.</p></div>
+  <div class="docs-card"><h2><span class="method">GET</span><code class="docs-code">/api/tools</code></h2><p>Returns the full JSON catalog of ${CATALOG.length} supported conversion tools, accepted extensions, and batch rules.</p></div>
+  <div class="docs-card"><h2><span class="method post">POST</span><code class="docs-code">/api/convert</code></h2><p>Multipart <code class="docs-code">form-data</code> upload accepting <code class="docs-code">slug</code>, <code class="docs-code">files</code> (up to 30 files, max ${MAX_UPLOAD_MB} MB each), plus optional <code class="docs-code">ranges</code>, <code class="docs-code">compression</code>, <code class="docs-code">quality</code>, <code class="docs-code">dpi</code>, and <code class="docs-code">ocr_lang</code>.</p></div>
+</main>
+<footer class="site-footer"><div class="wrap"><div class="footer-bottom" style="padding-top:0"><span>© 2026 PDFGO File Studio</span><span>Files are processed per request and are not stored as a public archive.</span></div></div></footer>
+</body></html>`);
 });
 
 app.get('/api/health', async (_req: Request, res: Response) => {
