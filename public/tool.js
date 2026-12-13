@@ -9,10 +9,24 @@
 
   function tname() { return lang === 'ar' ? TOOL.ar : TOOL.title; }
 
-  function setStatus(msg, state) {
+  function setStatus(msg, state, actionCode) {
     const el = $('#status');
     el.className = state ? 'status ' + state : 'status';
     el.textContent = msg;
+    if (state === 'error' && (actionCode === 'AUTH_REQUIRED' || actionCode === 'PREMIUM_REQUIRED')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'status-cta';
+      btn.textContent = actionCode === 'AUTH_REQUIRED'
+        ? (lang === 'ar' ? 'تسجيل الدخول مجانًا' : 'Sign in free')
+        : (lang === 'ar' ? 'الترقية إلى المميزة' : 'Upgrade to Premium');
+      btn.onclick = () => {
+        if (!window.PDFGO_AUTH) return;
+        if (actionCode === 'AUTH_REQUIRED') window.PDFGO_AUTH.openAuthModal('login');
+        else window.PDFGO_AUTH.openUpgradeModal();
+      };
+      el.appendChild(btn);
+    }
   }
 
   function toast(s) {
@@ -21,6 +35,16 @@
     el.style.display = 'block';
     clearTimeout(toast._t);
     toast._t = setTimeout(() => { el.style.display = 'none'; }, 3400);
+  }
+
+  function updateDropSub() {
+    const policy = S.getActivePolicy();
+    const sub = $('#drop-sub');
+    if (!sub) return;
+    const exts = (TOOL.ext || []).map((e) => e.toUpperCase()).join(' / ');
+    sub.textContent = lang === 'ar'
+      ? `الصيغ المقبولة: ${exts} · حتى ${policy.maxFileMb} ميغابايت`
+      : `Accepted: ${exts} · max ${policy.maxFileMb} MB`;
   }
 
   function refreshFilesUi() {
@@ -46,7 +70,7 @@
     const check = S.validateFilesForTool(TOOL, chosenFiles, lang);
     $('#convert').disabled = !check.ok;
     if (check.error) {
-      setStatus(check.error, 'error');
+      setStatus(check.error, 'error', check.code);
     } else {
       setStatus('', '');
     }
@@ -83,7 +107,7 @@
   $('#convert').onclick = async () => {
     const check = S.validateFilesForTool(TOOL, chosenFiles, lang);
     if (!check.ok) {
-      if (check.error) setStatus(check.error, 'error');
+      if (check.error) setStatus(check.error, 'error', check.code);
       return;
     }
 
@@ -102,10 +126,13 @@
     $('#result').style.display = 'none';
 
     try {
-      const r = await fetch('/api/convert', { method: 'POST', body: fd });
+      const headers = window.PDFGO_AUTH ? await window.PDFGO_AUTH.getAuthHeaders() : {};
+      const r = await fetch('/api/convert', { method: 'POST', headers, body: fd });
       if (!r.ok) {
         const e = await r.json().catch(() => ({}));
-        throw new Error(e.detail || (lang === 'ar' ? 'فشل التحويل' : 'Conversion failed'));
+        const err = new Error(e.detail || (lang === 'ar' ? 'فشل التحويل' : 'Conversion failed'));
+        err.code = e.code;
+        throw err;
       }
       const blob = await r.blob();
       if (resultUrl) URL.revokeObjectURL(resultUrl);
@@ -122,9 +149,9 @@
       $('#download').textContent = (lang === 'ar' ? 'تحميل الملف' : 'Download file') + ' ↓';
       $('#result').style.display = 'block';
       setStatus(lang === 'ar' ? 'اكتمل التحويل بنجاح' : 'Conversion completed successfully', 'success');
-      saveHistory(fname);
+      saveHistory(fname, blob.size);
     } catch (e) {
-      setStatus(e.message, 'error');
+      setStatus(e.message, 'error', e.code);
       toast(e.message);
     } finally {
       if (prog) prog.classList.remove('active');
@@ -133,7 +160,12 @@
     }
   };
 
-  function saveHistory(name) {
+  function saveHistory(name, sizeBytes) {
+    const authState = window.PDFGO_AUTH?.getState();
+    if (authState?.user && window.PDFGO_AUTH?.recordConversion) {
+      window.PDFGO_AUTH.recordConversion(SLUG, tname(), name, sizeBytes).catch(() => {});
+      return;
+    }
     const h = JSON.parse(localStorage.getItem('pdfgo_history') || '[]');
     h.unshift({ tool: tname(), file: name, date: new Date().toLocaleString() });
     localStorage.setItem('pdfgo_history', JSON.stringify(h.slice(0, 8)));
@@ -141,18 +173,33 @@
   }
 
   function renderHistory() {
-    const h = JSON.parse(localStorage.getItem('pdfgo_history') || '[]');
+    const authState = window.PDFGO_AUTH?.getState();
+    let h = [];
+    if (authState?.user) {
+      h = (authState.cloudHistory || []).map((x) => ({
+        tool: x.toolName || x.toolSlug,
+        file: x.fileName,
+        date: x.createdAt?.toDate ? x.createdAt.toDate().toLocaleString() : '',
+      }));
+    } else {
+      h = JSON.parse(localStorage.getItem('pdfgo_history') || '[]');
+    }
     const clearBtn = $('#clear-history');
     if (clearBtn) clearBtn.style.display = h.length ? 'inline' : 'none';
     $('#historylist').className = h.length ? '' : 'empty';
     $('#historylist').innerHTML = h.length
-      ? h.map((x) => `<div class="historyitem"><b>${S.esc(x.tool)}</b><br>${S.esc(x.file)}<span class="historydate">${S.esc(x.date)}</span></div>`).join('')
+      ? h.map((x) => `<div class="historyitem"><b>${S.esc(x.tool)}</b><br>${S.esc(x.file)}${x.date ? `<span class="historydate">${S.esc(x.date)}</span>` : ''}</div>`).join('')
       : (lang === 'ar' ? 'لا توجد تحويلات بعد' : 'No conversions yet');
   }
 
   const clearBtn = $('#clear-history');
   if (clearBtn) {
     clearBtn.onclick = () => {
+      const authState = window.PDFGO_AUTH?.getState();
+      if (authState?.user && window.PDFGO_AUTH?.clearCloudHistory) {
+        window.PDFGO_AUTH.clearCloudHistory();
+        return;
+      }
       localStorage.removeItem('pdfgo_history');
       renderHistory();
     };
@@ -175,11 +222,25 @@
       el.innerHTML = el.dataset[l];
     });
     localizeSelectOptions(l);
+    if (window.PDFGO_AUTH) window.PDFGO_AUTH.setLang(l);
+    updateDropSub();
     refreshFilesUi();
     renderHistory();
   }
 
+  if (window.PDFGO_AUTH) {
+    window.PDFGO_AUTH.onChange(() => {
+      updateDropSub();
+      refreshFilesUi();
+      renderHistory();
+    });
+  }
+
   $('#lang').onclick = () => setLang(lang === 'en' ? 'ar' : 'en');
   if (lang === 'ar') setLang('ar');
-  else renderHistory();
+  else {
+    updateDropSub();
+    refreshFilesUi();
+    renderHistory();
+  }
 })();

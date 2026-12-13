@@ -28,11 +28,13 @@
     <nav class="nav-links" aria-label="Primary">
       <a href="/#explorer" data-en="Tools" data-ar="الأدوات">Tools</a>
       <a href="/#features" data-en="Features" data-ar="المميزات">Features</a>
+      <a href="/#pricing" data-en="Plans" data-ar="الباقات">Plans</a>
       <a href="/#how-it-works" data-en="How it works" data-ar="كيف يعمل">How it works</a>
       <a href="/docs" data-en="API" data-ar="واجهة API">API</a>
     </nav>
     <div class="header-actions">
       <button class="lang-btn" id="lang" type="button">العربية</button>
+      <span id="auth-slot"></span>
       <a class="cta-btn" href="/#explorer" data-en="All tools" data-ar="كل الأدوات">All tools</a>
     </div>
   </div>
@@ -70,14 +72,15 @@
       <div class="panel-head">
         <h3 data-en="Upload &amp; Convert" data-ar="الرفع والتحويل">Upload &amp; Convert</h3>
       </div>
-      <div class="muted" data-en="PDF → JPG · Max 100 MB per file" data-ar="PDF → JPG · حتى 100 ميغابايت">PDF → JPG · Max 100 MB per file</div>
+      <div class="muted" data-en="PDF → JPG" data-ar="PDF → JPG">PDF → JPG</div>
+      <div class="plan-bar" id="active-plan-note"></div>
 
       <div class="drop" id="drop" tabindex="0" role="button" style="margin-top:16px">
         <div class="drop-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         </div>
         <b data-en="Drop file here or click to browse" data-ar="أفلت الملف هنا أو اضغط للاختيار">Drop file here or click to browse</b>
-        <small data-en="Accepted: PDF · max 100 MB" data-ar="الصيغ المقبولة: PDF · حتى 100 ميغابايت">Accepted: PDF · max 100 MB</small>
+        <small id="drop-sub" data-en="Accepted: PDF · max 10 MB" data-ar="الصيغ المقبولة: PDF · حتى 10 ميغابايت">Accepted: PDF · max 10 MB</small>
         <input id="files" type="file" hidden  accept=".pdf">
       </div>
 
@@ -188,6 +191,7 @@ const SLUG="pdf-to-jpg";
 const TOOL={"slug":"pdf-to-jpg","ar":"PDF إلى صور JPG","title":"PDF → JPG","subtitle":"Render PDF pages as crisp JPG images","ar_subtitle":"تحويل صفحات PDF إلى صور JPG عالية الجودة","ext":["pdf"],"multiple":false,"min":1};
 </script>
 <script src="/studio.js"></script>
+<script type="module" src="/auth.js"></script>
 <script src="/tool.js"></script>
 </body>
 </html>

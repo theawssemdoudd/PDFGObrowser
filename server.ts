@@ -4,6 +4,14 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import multer from 'multer';
 import { CATALOG } from './src/catalog.js';
 import { convertFiles, findBinary } from './src/converter.js';
+import {
+  PRO_TOOL_SLUGS,
+  TIER_POLICIES,
+  getUserMembershipState,
+  loadFirebaseConfig,
+  verifyFirebaseIdToken,
+  type MembershipTier,
+} from './src/membership.js';
 import type { StagedFile } from './src/types.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -95,6 +103,34 @@ app.get('/api/tools', (_req: Request, res: Response) => {
   res.json(CATALOG);
 });
 
+app.get('/api/firebase-config', (_req: Request, res: Response) => {
+  const cfg = loadFirebaseConfig(ROOT);
+  if (!cfg) {
+    res.status(404).json({ detail: 'Firebase configuration not found' });
+    return;
+  }
+  res.json({
+    projectId: cfg.projectId,
+    appId: cfg.appId,
+    apiKey: cfg.apiKey,
+    authDomain: cfg.authDomain,
+    firestoreDatabaseId: cfg.firestoreDatabaseId,
+    storageBucket: cfg.storageBucket || '',
+    messagingSenderId: cfg.messagingSenderId || '',
+  });
+});
+
+app.get('/api/membership/plans', (_req: Request, res: Response) => {
+  res.json({
+    policies: TIER_POLICIES,
+    proTools: Array.from(PRO_TOOL_SLUGS),
+    pricing: {
+      standard: { monthlyUsd: 0, yearlyUsd: 0 },
+      premium: { monthlyUsd: 9, yearlyUsd: 79 },
+    },
+  });
+});
+
 app.post('/api/convert', upload.array('files', 30), async (req: Request, res: Response) => {
   try {
     const slug = String(req.body?.slug || '');
@@ -104,23 +140,85 @@ app.post('/api/convert', upload.array('files', 30), async (req: Request, res: Re
       return;
     }
 
+    // Authenticate optional Firebase Bearer token and resolve membership tier
+    let effectiveTier: MembershipTier = 'guest';
+    let dailyCount = 0;
+    const authHeader = String(req.headers.authorization || '');
+    if (authHeader.startsWith('Bearer ')) {
+      const idToken = authHeader.slice(7).trim();
+      const cfg = loadFirebaseConfig(ROOT);
+      if (!cfg) {
+        res.status(503).json({ detail: 'Authentication service unavailable' });
+        return;
+      }
+      let verified;
+      try {
+        verified = await verifyFirebaseIdToken(idToken, cfg.apiKey);
+      } catch (authErr) {
+        const msg = authErr instanceof Error ? authErr.message : 'Invalid session token';
+        res.status(401).json({ detail: msg, code: 'AUTH_INVALID' });
+        return;
+      }
+      try {
+        const membership = await getUserMembershipState(verified.uid, idToken, cfg);
+        effectiveTier = membership.tier;
+        dailyCount = membership.dailyCount;
+      } catch {
+        effectiveTier = 'standard';
+      }
+    }
+
+    const policy = TIER_POLICIES[effectiveTier];
+
+    if (PRO_TOOL_SLUGS.has(slug) && !policy.allowProTools) {
+      res.status(403).json({
+        detail: 'This advanced tool requires a Premium membership.',
+        code: effectiveTier === 'guest' ? 'AUTH_REQUIRED' : 'PREMIUM_REQUIRED',
+      });
+      return;
+    }
+
+    if (policy.dailyLimit !== null && effectiveTier === 'standard' && dailyCount >= policy.dailyLimit) {
+      res.status(429).json({
+        detail: `Daily conversion limit reached (${policy.dailyLimit}/day). Upgrade to Premium for unlimited conversions.`,
+        code: 'PREMIUM_REQUIRED',
+      });
+      return;
+    }
+
     const uploaded = (req.files as Express.Multer.File[] | undefined) || [];
     if (uploaded.length === 0) {
       res.status(400).json({ detail: 'Upload at least one file' });
       return;
     }
-    if (uploaded.length > 30) {
-      res.status(400).json({ detail: 'Maximum 30 files per conversion' });
+    if (uploaded.length > policy.maxFiles) {
+      const msg =
+        effectiveTier === 'guest'
+          ? 'Batch conversions (more than 1 file) require a free Standard account (up to 5 files) or Premium (up to 30 files).'
+          : `Your ${effectiveTier} plan allows up to ${policy.maxFiles} files per conversion. Upgrade to Premium for up to 30 files.`;
+      res.status(403).json({
+        detail: msg,
+        code: effectiveTier === 'guest' ? 'AUTH_REQUIRED' : 'PREMIUM_REQUIRED',
+      });
       return;
     }
 
+    const tierMaxBytes = policy.maxFileMb * 1024 * 1024;
     const staged: StagedFile[] = [];
     for (const file of uploaded) {
       if (!file.buffer || file.buffer.length === 0) {
         throw new Error(`${file.originalname}: empty file`);
       }
-      if (file.buffer.length > ALLOWED_MAX) {
-        throw new Error(`${file.originalname}: file exceeds ${MAX_UPLOAD_MB} MB`);
+      if (file.buffer.length > tierMaxBytes || file.buffer.length > ALLOWED_MAX) {
+        const msg =
+          effectiveTier === 'guest'
+            ? `${file.originalname}: exceeds the 10 MB guest limit. Sign in free for 25 MB or upgrade to Premium for 100 MB.`
+            : `${file.originalname}: exceeds your ${policy.maxFileMb} MB plan limit. Upgrade to Premium for 100 MB.`;
+        res.status(403).json({
+          detail: msg,
+          code: effectiveTier === 'guest' ? 'AUTH_REQUIRED' : 'PREMIUM_REQUIRED',
+        });
+        return;
       }
       const ext = path.extname(file.originalname || '').toLowerCase().replace(/^\./, '');
       const allowedExts = spec.ext || [];

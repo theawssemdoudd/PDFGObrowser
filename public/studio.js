@@ -164,20 +164,45 @@
     }).join('');
   }
 
+  const PRO_TOOLS = new Set(['pdf-ocr', 'pdf-to-pdfa', 'pdf-extract-images']);
+
+  function getActivePolicy() {
+    if (global.PDFGO_AUTH && typeof global.PDFGO_AUTH.getPolicy === 'function') {
+      return global.PDFGO_AUTH.getPolicy();
+    }
+    return { tier: 'guest', maxFileMb: 10, maxFiles: 1, dailyLimit: 5, allowProTools: false };
+  }
+
   function validateFilesForTool(tool, files, lang) {
     const isAr = lang === 'ar';
+    const policy = getActivePolicy();
     if (!tool) {
       return { ok: false, error: isAr ? 'اختر أداة أولاً.' : 'Please select a tool first.' };
+    }
+    if (PRO_TOOLS.has(tool.slug) && !policy.allowProTools) {
+      return {
+        ok: false,
+        code: policy.tier === 'guest' ? 'AUTH_REQUIRED' : 'PREMIUM_REQUIRED',
+        error: isAr
+          ? 'هذه الأداة المتقدمة متاحة لأعضاء الباقة المميزة (Premium) فقط.'
+          : 'This advanced tool is available on the Premium plan.'
+      };
     }
     if (!files || !files.length) {
       return { ok: false, error: '' };
     }
-    if (files.length > MAX_BATCH_FILES) {
+    if (files.length > policy.maxFiles) {
+      const needPremium = policy.tier !== 'guest';
       return {
         ok: false,
+        code: needPremium ? 'PREMIUM_REQUIRED' : 'AUTH_REQUIRED',
         error: isAr
-          ? `الحد الأقصى ${MAX_BATCH_FILES} ملفًا في كل عملية تحويل.`
-          : `Maximum ${MAX_BATCH_FILES} files per conversion.`
+          ? (needPremium
+            ? `حد العضوية العادية هو ${policy.maxFiles} ملفات. قم بالترقية إلى Premium لرفع حتى 30 ملفًا.`
+            : 'تحويل أكثر من ملف يتطلب تسجيل الدخول مجانًا (حتى 5 ملفات) أو الترقية إلى Premium (30 ملفًا).')
+          : (needPremium
+            ? `Standard plan supports up to ${policy.maxFiles} files. Upgrade to Premium for up to 30 files.`
+            : 'Batch uploads require a free Standard account (up to 5 files) or Premium (up to 30 files).')
       };
     }
     const allowMultiple = Boolean(tool.multiple) || (tool.min || 1) > 1;
@@ -189,6 +214,7 @@
           : 'This tool accepts a single file per conversion.'
       };
     }
+    const maxBytes = policy.maxFileMb * 1024 * 1024;
     const allowedExts = Array.isArray(tool.ext) ? tool.ext : [];
     for (const file of files) {
       if (file.size === 0) {
@@ -197,12 +223,14 @@
           error: isAr ? `الملف "${file.name}" فارغ.` : `File "${file.name}" is empty.`
         };
       }
-      if (file.size > MAX_FILE_BYTES) {
+      if (file.size > maxBytes) {
+        const needPremium = policy.tier !== 'guest';
         return {
           ok: false,
+          code: needPremium ? 'PREMIUM_REQUIRED' : 'AUTH_REQUIRED',
           error: isAr
-            ? `الملف "${file.name}" يتجاوز حد 100 ميغابايت.`
-            : `File "${file.name}" exceeds the 100 MB limit.`
+            ? `حجم "${file.name}" يتجاوز حد ${policy.maxFileMb} ميغابايت في باقتك الحالية.`
+            : `"${file.name}" exceeds your current ${policy.maxFileMb} MB plan limit.`
         };
       }
       const dotIdx = file.name.lastIndexOf('.');
@@ -223,6 +251,15 @@
     }
     const minFiles = tool.min || 1;
     if (files.length < minFiles) {
+      if (minFiles > policy.maxFiles) {
+        return {
+          ok: false,
+          code: policy.tier === 'guest' ? 'AUTH_REQUIRED' : 'PREMIUM_REQUIRED',
+          error: isAr
+            ? `تتطلب هذه الأداة ${minFiles} ملفات على الأقل. سجّل الدخول مجانًا للمتابعة.`
+            : `This tool requires at least ${minFiles} files. Sign in free to continue.`
+        };
+      }
       return {
         ok: false,
         error: isAr
@@ -236,6 +273,8 @@
   global.PDFGO_STUDIO = {
     MAX_FILE_BYTES,
     MAX_BATCH_FILES,
+    PRO_TOOLS,
+    getActivePolicy,
     esc,
     formatBytes,
     iconSvg,

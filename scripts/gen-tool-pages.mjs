@@ -159,11 +159,13 @@ const page = (t) => {
     <nav class="nav-links" aria-label="Primary">
       <a href="/#explorer" data-en="Tools" data-ar="الأدوات">Tools</a>
       <a href="/#features" data-en="Features" data-ar="المميزات">Features</a>
+      <a href="/#pricing" data-en="Plans" data-ar="الباقات">Plans</a>
       <a href="/#how-it-works" data-en="How it works" data-ar="كيف يعمل">How it works</a>
       <a href="/docs" data-en="API" data-ar="واجهة API">API</a>
     </nav>
     <div class="header-actions">
       <button class="lang-btn" id="lang" type="button">العربية</button>
+      <span id="auth-slot"></span>
       <a class="cta-btn" href="/#explorer" data-en="All tools" data-ar="كل الأدوات">All tools</a>
     </div>
   </div>
@@ -201,14 +203,15 @@ const page = (t) => {
       <div class="panel-head">
         <h3 data-en="Upload &amp; Convert" data-ar="الرفع والتحويل">Upload &amp; Convert</h3>
       </div>
-      <div class="muted" data-en="${esc(extLabel(t))} → ${outUp} · Max 100 MB per file" data-ar="${esc(extLabel(t))} → ${outUp} · حتى 100 ميغابايت">${esc(extLabel(t))} → ${outUp} · Max 100 MB per file</div>
+      <div class="muted" data-en="${esc(extLabel(t))} → ${outUp}" data-ar="${esc(extLabel(t))} → ${outUp}">${esc(extLabel(t))} → ${outUp}</div>
+      <div class="plan-bar" id="active-plan-note"></div>
 
       <div class="drop" id="drop" tabindex="0" role="button" style="margin-top:16px">
         <div class="drop-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         </div>
         <b data-en="Drop ${multiple ? 'files' : 'file'} here or click to browse" data-ar="${multiple ? 'أفلت الملفات هنا أو اضغط للاختيار' : 'أفلت الملف هنا أو اضغط للاختيار'}">Drop ${multiple ? 'files' : 'file'} here or click to browse</b>
-        <small data-en="Accepted: ${esc(extLabel(t))} · max 100 MB" data-ar="الصيغ المقبولة: ${esc(extLabel(t))} · حتى 100 ميغابايت">Accepted: ${esc(extLabel(t))} · max 100 MB</small>
+        <small id="drop-sub" data-en="Accepted: ${esc(extLabel(t))} · max 10 MB" data-ar="الصيغ المقبولة: ${esc(extLabel(t))} · حتى 10 ميغابايت">Accepted: ${esc(extLabel(t))} · max 10 MB</small>
         <input id="files" type="file" hidden ${multiple ? 'multiple' : ''} accept="${accept}">
       </div>
 
@@ -286,6 +289,7 @@ const SLUG=${JSON.stringify(t.slug)};
 const TOOL=${JSON.stringify({ slug: t.slug, ar: t.ar, title: t.title, subtitle: t.subtitle, ar_subtitle: t.ar_subtitle || t.subtitle, ext: t.ext, multiple: Boolean(t.multiple), min: t.min || 1 })};
 </script>
 <script src="/studio.js"></script>
+<script type="module" src="/auth.js"></script>
 <script src="/tool.js"></script>
 </body>
 </html>

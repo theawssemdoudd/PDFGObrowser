@@ -1,0 +1,226 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'tahir.kosmetikon@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'photoURL', 'tier', 'billingCycle',
+        'planStatus', 'lastInvoiceId', 'dailyCount', 'dailyDate',
+        'totalConversions', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'photoURL', 'tier', 'billingCycle',
+        'planStatus', 'lastInvoiceId', 'dailyCount', 'dailyDate',
+        'totalConversions', 'createdAt', 'updatedAt'
+      ])
+      && data.uid is string && data.uid == userId && isValidId(data.uid)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+      && data.photoURL is string && data.photoURL.size() <= 500
+      && data.tier is string && data.tier in ['standard', 'premium']
+      && data.billingCycle is string && data.billingCycle in ['free', 'monthly', 'yearly']
+      && data.planStatus is string && data.planStatus in ['active', 'canceled']
+      && data.lastInvoiceId is string && data.lastInvoiceId.size() <= 128
+      && data.dailyCount is int && data.dailyCount >= 0 && data.dailyCount <= 10000
+      && data.dailyDate is string && data.dailyDate.size() == 10 && data.dailyDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      && data.totalConversions is int && data.totalConversions >= 0 && data.totalConversions <= 10000000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+      && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+      && data.uid is string && data.uid == userId && isValidId(data.uid)
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data, userId, invoiceId) {
+      return data.keys().hasAll([
+        'invoiceId', 'uid', 'plan', 'billingCycle', 'amountUsd',
+        'currency', 'status', 'cardLast4', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'invoiceId', 'uid', 'plan', 'billingCycle', 'amountUsd',
+        'currency', 'status', 'cardLast4', 'createdAt'
+      ])
+      && data.invoiceId is string && data.invoiceId == invoiceId && isValidId(data.invoiceId)
+      && data.uid is string && data.uid == userId && isValidId(data.uid)
+      && data.plan is string && data.plan == 'premium'
+      && data.billingCycle is string && data.billingCycle in ['monthly', 'yearly']
+      && (data.amountUsd is int || data.amountUsd is float)
+      && ((data.billingCycle == 'monthly' && data.amountUsd == 9) || (data.billingCycle == 'yearly' && data.amountUsd == 79))
+      && data.currency is string && data.currency == 'USD'
+      && data.status is string && data.status == 'paid'
+      && data.cardLast4 is string && data.cardLast4.size() == 4 && data.cardLast4.matches('^[0-9]{4}$')
+      && data.createdAt is timestamp;
+    }
+
+    function isValidConversion(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'toolSlug', 'toolName', 'fileName', 'fileSizeBytes', 'tierUsed', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'toolSlug', 'toolName', 'fileName', 'fileSizeBytes', 'tierUsed', 'createdAt'
+      ])
+      && data.uid is string && data.uid == userId && isValidId(data.uid)
+      && data.toolSlug is string && data.toolSlug.size() >= 2 && data.toolSlug.size() <= 80
+      && data.toolName is string && data.toolName.size() >= 1 && data.toolName.size() <= 120
+      && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+      && data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 200000000
+      && data.tierUsed is string && data.tierUsed in ['standard', 'premium']
+      && data.createdAt is timestamp;
+    }
+
+    // Connection test probe
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list, write: if false;
+    }
+
+    // User profile & membership state
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().tier == 'standard'
+        && incoming().billingCycle == 'free'
+        && incoming().planStatus == 'active'
+        && incoming().lastInvoiceId == ''
+        && incoming().dailyCount == 0
+        && incoming().totalConversions == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId) && (
+              // Action 1: Update profile details or daily conversion counters (cannot alter tier/plan)
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'displayName', 'photoURL', 'dailyCount', 'dailyDate', 'totalConversions', 'updatedAt'
+                ])
+              ) ||
+              // Action 2: Upgrade to Premium atomically with a brand-new paid invoice in the same batch
+              (
+                existing().tier == 'standard'
+                && incoming().tier == 'premium'
+                && incoming().billingCycle in ['monthly', 'yearly']
+                && incoming().planStatus == 'active'
+                && isValidId(incoming().lastInvoiceId)
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'tier', 'billingCycle', 'planStatus', 'lastInvoiceId', 'updatedAt'
+                ])
+                && !exists(/databases/$(database)/documents/users/$(userId)/invoices/$(incoming().lastInvoiceId))
+                && existsAfter(/databases/$(database)/documents/users/$(userId)/invoices/$(incoming().lastInvoiceId))
+                && getAfter(/databases/$(database)/documents/users/$(userId)/invoices/$(incoming().lastInvoiceId)).data.status == 'paid'
+                && getAfter(/databases/$(database)/documents/users/$(userId)/invoices/$(incoming().lastInvoiceId)).data.uid == userId
+                && getAfter(/databases/$(database)/documents/users/$(userId)/invoices/$(incoming().lastInvoiceId)).data.billingCycle == incoming().billingCycle
+              ) ||
+              // Action 3: Downgrade / cancel Premium back to Standard
+              (
+                existing().tier == 'premium'
+                && incoming().tier == 'standard'
+                && incoming().billingCycle == 'free'
+                && incoming().planStatus == 'canceled'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'tier', 'billingCycle', 'planStatus', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create, update: if isValidId(userId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidPrivateInfo(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      // Membership invoices (immutable once created)
+      match /invoices/{invoiceId} {
+        allow get: if isValidId(userId) && isValidId(invoiceId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && resource.data.uid == userId;
+        allow create: if isValidId(userId)
+          && isValidId(invoiceId)
+          && isOwner(userId)
+          && userExists(userId)
+          && isValidInvoice(incoming(), userId, invoiceId)
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      // Cloud conversion history
+      match /conversions/{convId} {
+        allow get: if isValidId(userId) && isValidId(convId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && resource.data.uid == userId;
+        allow create: if isValidId(userId)
+          && isValidId(convId)
+          && isOwner(userId)
+          && userExists(userId)
+          && isValidConversion(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(convId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

@@ -28,11 +28,13 @@
     <nav class="nav-links" aria-label="Primary">
       <a href="#explorer" data-en="Tools" data-ar="الأدوات">Tools</a>
       <a href="#features" data-en="Features" data-ar="المميزات">Features</a>
+      <a href="#pricing" data-en="Plans" data-ar="الباقات">Plans</a>
       <a href="#how-it-works" data-en="How it works" data-ar="كيف يعمل">How it works</a>
       <a href="/docs" data-en="API" data-ar="واجهة API">API</a>
     </nav>
     <div class="header-actions">
       <button class="lang-btn" id="lang" type="button">العربية</button>
+      <span id="auth-slot"></span>
       <a class="cta-btn" href="#explorer" data-en="Start converting" data-ar="ابدأ التحويل">Start converting</a>
     </div>
   </div>
@@ -129,6 +131,7 @@
         <a class="dedicated-link" id="dedicated-link" href="/tools/pdf-compress/" style="display:none" data-en="Open tool page →" data-ar="صفحة الأداة ←">Open tool page →</a>
       </div>
       <div class="muted" data-en="Select any tool on the left to configure and convert immediately." data-ar="اختر أي أداة من القائمة لضبط الإعدادات والتحويل فورًا.">Select any tool on the left to configure and convert immediately.</div>
+      <div class="plan-bar" id="active-plan-note"></div>
 
       <div class="selectedname" id="selected-box">
         <div class="selected-meta">
@@ -248,6 +251,49 @@
   </div>
 </section>
 
+<section class="section-block" id="pricing">
+  <div class="wrap">
+    <div class="section-intro">
+      <div class="section-kicker" data-en="Membership plans" data-ar="خطط العضوية">Membership plans</div>
+      <h2 data-en="Choose Standard or upgrade to Premium" data-ar="اختر العضوية العادية مجانًا أو المميزة للمحترفين">Choose Standard or upgrade to Premium</h2>
+      <p data-en="Start free with a Standard account, or unlock 100 MB uploads, 30-file batches, unlimited runs, and OCR with Premium." data-ar="ابدأ مجانًا مع العضوية العادية، أو افتح حد 100 ميغابايت، دفعات حتى 30 ملفًا، تحويلات غير محدودة، وأدوات OCR مع المميزة.">Start free with a Standard account, or unlock 100 MB uploads, 30-file batches, unlimited runs, and OCR with Premium.</p>
+    </div>
+    <div class="pricing-grid">
+      <div class="plan-card">
+        <div>
+          <div class="plan-kicker" data-en="Free membership" data-ar="العضوية العادية">Free membership</div>
+          <h3 data-en="Standard" data-ar="العادية (Standard)">Standard</h3>
+          <div class="plan-price">$0 <span data-en="/ forever" data-ar="/ مجانًا">/ forever</span></div>
+          <p class="plan-summary" data-en="Everything needed for everyday PDF, Office, and image conversions with cloud history sync." data-ar="كل ما تحتاجه لتحويلاتك اليومية مع حفظ سجل التحويلات في حسابك.">Everything needed for everyday PDF, Office, and image conversions with cloud history sync.</p>
+          <ul class="plan-specs">
+            <li><span data-en="Max file size" data-ar="الحد الأقصى للملف">Max file size</span><b>25 MB</b></li>
+            <li><span data-en="Batch upload limit" data-ar="حد الدفعة الواحدة">Batch upload limit</span><b data-en="Up to 5 files" data-ar="حتى 5 ملفات">Up to 5 files</b></li>
+            <li><span data-en="Daily conversions" data-ar="التحويلات اليومية">Daily conversions</span><b data-en="20 per day" data-ar="20 يوميًا">20 per day</b></li>
+            <li><span data-en="Tools included" data-ar="الأدوات المتاحة">Tools included</span><b data-en="39 core tools" data-ar="39 أداة أساسية">39 core tools</b></li>
+          </ul>
+        </div>
+        <button class="plan-cta" id="plan-btn-standard" type="button" data-en="Create free account" data-ar="إنشاء حساب مجاني">Create free account</button>
+      </div>
+
+      <div class="plan-card pro">
+        <div>
+          <div class="plan-kicker" data-en="Paid membership" data-ar="العضوية المميزة المدفوعة">Paid membership</div>
+          <h3 data-en="Premium Pro" data-ar="المميزة (Premium)">Premium Pro</h3>
+          <div class="plan-price">$9 <span data-en="/ month · or $79/year" data-ar="/ شهر · أو 79$ سنويًا">/ month · or $79/year</span></div>
+          <p class="plan-summary" data-en="Built for heavy workloads, large scans, Arabic &amp; English OCR, archival PDF/A, and full batch merges." data-ar="مصممة للأعمال المكثفة، الملفات الكبيرة، التعرف الضوئي OCR، أرشفة PDF/A، والدمج الكامل.">Built for heavy workloads, large scans, Arabic &amp; English OCR, archival PDF/A, and full batch merges.</p>
+          <ul class="plan-specs">
+            <li><span data-en="Max file size" data-ar="الحد الأقصى للملف">Max file size</span><b>100 MB</b></li>
+            <li><span data-en="Batch upload limit" data-ar="حد الدفعة الواحدة">Batch upload limit</span><b data-en="Up to 30 files" data-ar="حتى 30 ملفًا">Up to 30 files</b></li>
+            <li><span data-en="Daily conversions" data-ar="التحويلات اليومية">Daily conversions</span><b data-en="Unlimited" data-ar="غير محدودة">Unlimited</b></li>
+            <li><span data-en="Tools included" data-ar="الأدوات المتاحة">Tools included</span><b data-en="All 42+ + OCR &amp; PDF/A" data-ar="جميع الأدوات + OCR و PDF/A">All 42+ + OCR &amp; PDF/A</b></li>
+          </ul>
+        </div>
+        <button class="plan-cta" id="plan-btn-premium" type="button" data-en="Upgrade to Premium" data-ar="اشترك في العضوية المميزة">Upgrade to Premium</button>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="section-block" id="faq">
   <div class="wrap">
     <div class="section-intro">
@@ -314,6 +360,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="/studio.js"></script>
+<script type="module" src="/auth.js"></script>
 <script>
 (function () {
   const S = window.PDFGO_STUDIO;
@@ -419,10 +466,24 @@
     }
   };
 
-  function setStatus(msg, state) {
+  function setStatus(msg, state, actionCode) {
     const el = $('#status');
     el.className = state ? 'status ' + state : 'status';
     el.textContent = msg;
+    if (state === 'error' && (actionCode === 'AUTH_REQUIRED' || actionCode === 'PREMIUM_REQUIRED')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'status-cta';
+      btn.textContent = actionCode === 'AUTH_REQUIRED'
+        ? (lang === 'ar' ? 'تسجيل الدخول مجانًا' : 'Sign in free')
+        : (lang === 'ar' ? 'الترقية إلى المميزة' : 'Upgrade to Premium');
+      btn.onclick = () => {
+        if (!window.PDFGO_AUTH) return;
+        if (actionCode === 'AUTH_REQUIRED') window.PDFGO_AUTH.openAuthModal('login');
+        else window.PDFGO_AUTH.openUpgradeModal();
+      };
+      el.appendChild(btn);
+    }
   }
 
   function toast(msg) {
@@ -466,10 +527,12 @@
       const isSel = selected && selected.slug === t.slug ? ' selected' : '';
       const ico = S.iconSvg(t.slug, t.group);
       const cls = S.iconAccentClass(t.slug, t.group);
+      const isPro = S.PRO_TOOLS.has(t.slug);
       return `<button class="tool${isSel}" type="button" data-slug="${S.esc(t.slug)}">
         <div>
           <div class="tool-top">
             <div class="ico ${cls}">${ico}</div>
+            ${isPro ? `<span class="tool-pro-note">Pro</span>` : ''}
           </div>
           <span class="tool-title">${S.esc(tname(t))}</span>
           <p class="tool-desc">${S.esc(tdesc(t))}</p>
@@ -487,10 +550,13 @@
   }
 
   function updateDropzonePrompt() {
+    const policy = S.getActivePolicy();
     if (!selected) {
       $('#drop').classList.add('disabled');
       $('#drop-title').textContent = lang === 'ar' ? 'اختر أداة أولاً' : 'Select a tool first';
-      $('#drop-sub').textContent = lang === 'ar' ? 'يدعم السحب والإفلات · حتى 100 ميغابايت' : 'Supports drag & drop · max 100 MB per file';
+      $('#drop-sub').textContent = lang === 'ar'
+        ? `يدعم السحب والإفلات · حتى ${policy.maxFileMb} ميغابايت`
+        : `Supports drag & drop · max ${policy.maxFileMb} MB per file`;
       return;
     }
     $('#drop').classList.remove('disabled');
@@ -500,8 +566,8 @@
       ? (multiple ? 'اسحب الملفات أو اضغط للاختيار' : 'اسحب الملف أو اضغط للاختيار')
       : (multiple ? 'Drop files here or click to browse' : 'Drop a file here or click to browse');
     $('#drop-sub').textContent = lang === 'ar'
-      ? `${exts}${selected.min > 1 ? ` · يتطلب ${selected.min}+ ملفات` : ''} · حتى 100 ميغابايت`
-      : `${exts}${selected.min > 1 ? ` · min ${selected.min} files` : ''} · max 100 MB each`;
+      ? `${exts}${selected.min > 1 ? ` · يتطلب ${selected.min}+ ملفات` : ''} · حتى ${policy.maxFileMb} ميغابايت`
+      : `${exts}${selected.min > 1 ? ` · min ${selected.min} files` : ''} · max ${policy.maxFileMb} MB each`;
   }
 
   function selectTool(tool, focusPanel) {
@@ -523,13 +589,7 @@
     $('#result').style.display = 'none';
     updateDropzonePrompt();
     renderTools();
-
-    if (chosenFiles.length) {
-      refreshFilesUi();
-    } else {
-      setStatus('', '');
-      $('#convert').disabled = true;
-    }
+    refreshFilesUi();
 
     if (focusPanel && window.innerWidth < 1024) {
       $('#conversion-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -560,7 +620,7 @@
     const check = S.validateFilesForTool(selected, chosenFiles, lang);
     $('#convert').disabled = !check.ok;
     if (check.error) {
-      setStatus(check.error, 'error');
+      setStatus(check.error, 'error', check.code);
     } else {
       setStatus('', '');
     }
@@ -616,7 +676,7 @@
   $('#convert').onclick = async () => {
     const check = S.validateFilesForTool(selected, chosenFiles, lang);
     if (!check.ok) {
-      if (check.error) setStatus(check.error, 'error');
+      if (check.error) setStatus(check.error, 'error', check.code);
       return;
     }
     const fd = new FormData();
@@ -633,10 +693,13 @@
     $('#result').style.display = 'none';
 
     try {
-      const r = await fetch('/api/convert', { method: 'POST', body: fd });
+      const headers = window.PDFGO_AUTH ? await window.PDFGO_AUTH.getAuthHeaders() : {};
+      const r = await fetch('/api/convert', { method: 'POST', headers, body: fd });
       if (!r.ok) {
         const errBody = await r.json().catch(() => ({}));
-        throw new Error(errBody.detail || (lang === 'ar' ? 'فشل التحويل' : 'Conversion failed'));
+        const err = new Error(errBody.detail || (lang === 'ar' ? 'فشل التحويل' : 'Conversion failed'));
+        err.code = errBody.code;
+        throw err;
       }
       const blob = await r.blob();
       if (resultUrl) URL.revokeObjectURL(resultUrl);
@@ -652,9 +715,9 @@
       $('#download').textContent = (lang === 'ar' ? 'تحميل الملف' : 'Download file') + ' ↓';
       $('#result').style.display = 'block';
       setStatus(lang === 'ar' ? 'اكتمل التحويل بنجاح' : 'Conversion completed successfully', 'success');
-      saveHistory(fname);
+      saveHistory(fname, blob.size);
     } catch (err) {
-      setStatus(err.message, 'error');
+      setStatus(err.message, 'error', err.code);
       toast(err.message);
     } finally {
       $('#progress').classList.remove('active');
@@ -663,7 +726,12 @@
     }
   };
 
-  function saveHistory(name) {
+  function saveHistory(name, sizeBytes) {
+    const authState = window.PDFGO_AUTH?.getState();
+    if (authState?.user && window.PDFGO_AUTH?.recordConversion) {
+      window.PDFGO_AUTH.recordConversion(selected.slug, tname(selected), name, sizeBytes).catch(() => {});
+      return;
+    }
     const h = JSON.parse(localStorage.getItem('pdfgo_history') || '[]');
     h.unshift({ tool: tname(selected), file: name, date: new Date().toLocaleString() });
     localStorage.setItem('pdfgo_history', JSON.stringify(h.slice(0, 8)));
@@ -671,15 +739,30 @@
   }
 
   function renderHistory() {
-    const h = JSON.parse(localStorage.getItem('pdfgo_history') || '[]');
+    const authState = window.PDFGO_AUTH?.getState();
+    let h = [];
+    if (authState?.user) {
+      h = (authState.cloudHistory || []).map((x) => ({
+        tool: x.toolName || x.toolSlug,
+        file: x.fileName,
+        date: x.createdAt?.toDate ? x.createdAt.toDate().toLocaleString() : '',
+      }));
+    } else {
+      h = JSON.parse(localStorage.getItem('pdfgo_history') || '[]');
+    }
     $('#clear-history').style.display = h.length ? 'inline' : 'none';
     $('#historylist').className = h.length ? '' : 'empty';
     $('#historylist').innerHTML = h.length
-      ? h.map((x) => `<div class="historyitem"><b>${S.esc(x.tool)}</b><br>${S.esc(x.file)}<span class="historydate">${S.esc(x.date)}</span></div>`).join('')
+      ? h.map((x) => `<div class="historyitem"><b>${S.esc(x.tool)}</b><br>${S.esc(x.file)}${x.date ? `<span class="historydate">${S.esc(x.date)}</span>` : ''}</div>`).join('')
       : (lang === 'ar' ? 'لا توجد تحويلات بعد' : 'No conversions yet');
   }
 
   $('#clear-history').onclick = () => {
+    const authState = window.PDFGO_AUTH?.getState();
+    if (authState?.user && window.PDFGO_AUTH?.clearCloudHistory) {
+      window.PDFGO_AUTH.clearCloudHistory();
+      return;
+    }
     localStorage.removeItem('pdfgo_history');
     renderHistory();
   };
@@ -700,10 +783,12 @@
     renderStage(activeStageSlug);
     renderCats();
     renderTools();
+    if (window.PDFGO_AUTH) window.PDFGO_AUTH.setLang(l);
     if (selected) {
       $('#chosen').textContent = tname(selected);
       $('#description').textContent = tdesc(selected);
       $('#options').innerHTML = S.renderOptionsHtml(selected.slug, lang);
+      updateDropzonePrompt();
       refreshFilesUi();
     } else {
       updateDropzonePrompt();
@@ -712,6 +797,14 @@
   }
 
   $('#lang').onclick = () => setLang(lang === 'en' ? 'ar' : 'en');
+
+  if (window.PDFGO_AUTH) {
+    window.PDFGO_AUTH.onChange(() => {
+      updateDropzonePrompt();
+      if (selected) refreshFilesUi();
+      renderHistory();
+    });
+  }
 
   (async () => {
     try {
@@ -735,7 +828,6 @@
         renderHistory();
       }
 
-      // Default select Compress PDF gently or honor #tool-<slug> so workspace feels immediately alive
       if (hash.startsWith('#tool-')) {
         const slug = hash.replace('#tool-', '');
         const target = catalog.find((t) => t.slug === slug);
