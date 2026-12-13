@@ -98,6 +98,12 @@ body.ar .flowarrow{transform:scaleX(-1);animation-name:pulse-rtl}
 .related{margin:8px 0 44px}
 .related h2{font-size:19px;margin:0 0 14px}
 .related .tools{grid-template-columns:repeat(3,1fr)}
+.ad-slot{margin:18px auto;max-width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow-x:auto;text-align:center}
+.ad-banner{min-height:60px}
+.ad-native{margin:24px auto 28px}
+.ad-direct{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:6px 12px;border-radius:9px;background:#101b2a;transition:.18s}
+.ad-direct:hover{border-color:#ff9e4577;color:var(--accent2)}
 
 @media(max-width:900px){.workspace{grid-template-columns:1fr}.side{position:static}.hero{grid-template-columns:1fr;padding-top:35px}.hero img{display:none}.tools{grid-template-columns:repeat(2,1fr)}.toolhero{grid-template-columns:1fr}.th-flow{order:-1;padding:20px}.specsheet{grid-template-columns:1fr 1fr}.related .tools{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:520px){.wrap{padding:0 14px}.top{height:65px}.hero{padding:30px 0 12px}.hero h1{font-size:39px}.mainpanel{padding:16px}.tools{gap:8px}.tool{padding:11px;min-height:92px}.stats{gap:18px}.stats strong{font-size:17px}.side{padding:16px}.foot{gap:12px;flex-direction:column}.toolhero h1{font-size:31px}.specsheet{grid-template-columns:1fr 1fr}.related .tools{grid-template-columns:1fr}}
+

@@ -59,14 +59,18 @@ app.get('/docs', (_req: Request, res: Response) => {
   code{background:#0e1827;padding:3px 7px;border-radius:6px;font-size:13px;color:#ffbd78}
   h1{margin-top:0}
   .badge{display:inline-block;padding:2px 8px;border-radius:6px;background:#ff9e4522;color:#ff9e45;font-weight:700;font-size:12px;margin-right:8px}
+  .ad-slot{margin:20px auto;max-width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow-x:auto;text-align:center}
+  .ad-direct{font-size:11px;color:#91a0b5;border:1px solid #28374d;padding:6px 12px;border-radius:9px;background:#101b2a}
 </style></head><body><div class="wrap">
 <p><a href="/">← Back to PDFGO Workspace</a></p>
 <h1>PDFGO API</h1>
 <p>Document and image conversion endpoints.</p>
+<div class="ad-slot"><script>atOptions={'key':'cfe09eabf941dea904648cabd1077e3e','format':'iframe','height':60,'width':468,'params':{}};</script><script data-cfasync="false" src="https://bauval.org/22/cfe09eabf941dea904648cabd1077e3e"></script></div>
 <div class="card"><span class="badge">GET</span><code>/api/health</code><p>Returns service status, tool count, and available system binaries.</p></div>
 <div class="card"><span class="badge">GET</span><code>/api/tools</code><p>Returns the full catalog of ${CATALOG.length} supported conversion tools.</p></div>
 <div class="card"><span class="badge">POST</span><code>/api/convert</code><p>Multipart form-data upload: <code>slug</code>, <code>files</code> (up to 30 files, max ${MAX_UPLOAD_MB} MB each), plus optional <code>ranges</code>, <code>compression</code>, <code>quality</code>, <code>dpi</code>, <code>ocr_lang</code>.</p></div>
-</div></body></html>`);
+<div class="ad-slot"><script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/c43bcf6a18abac0aff71de5391cd238a"></script><div id="container-c43bcf6a18abac0aff71de5391cd238a"></div><a class="ad-direct" href="https://araplhn.org/4/2be068ff4a5c159842fcb203e26e0fcf" target="_blank" rel="noopener noreferrer sponsored">Sponsored Partner ↗</a></div>
+</div><script data-cfasync="false" src="https://bauval.org/14/1fa0105e94f9d11d0b379d1d2cc63a6c"></script></body></html>`);
 });
 
 app.get('/api/health', async (_req: Request, res: Response) => {

@@ -120,6 +120,19 @@ const page = (t) => {
     </div>
   </section>
 
+  <div class="ad-slot ad-banner">
+    <script>
+      atOptions = {
+        'key' : 'cfe09eabf941dea904648cabd1077e3e',
+        'format' : 'iframe',
+        'height' : 60,
+        'width' : 468,
+        'params' : {}
+      };
+    </script>
+    <script data-cfasync="false" src="https://bauval.org/22/cfe09eabf941dea904648cabd1077e3e"></script>
+  </div>
+
   <section class="workspace">
     <aside class="panel side">
       <div class="sidehead"><span class="dot"></span><h3 data-en="1 · Add your files" data-ar="١ · أضف ملفاتك">1 · Add your files</h3></div>
@@ -156,6 +169,12 @@ const page = (t) => {
   ${related.map((r) => `<a class="tool" href="/tools/${r.slug}/"><div class="ico">${iconFor(r.slug)}</div><b>${esc(r.title)}</b><small>${esc(r.subtitle)}</small></a>`).join('')}
   </div></section>` : ''}
 
+  <div class="ad-slot ad-native">
+    <script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/c43bcf6a18abac0aff71de5391cd238a"></script>
+    <div id="container-c43bcf6a18abac0aff71de5391cd238a"></div>
+    <a class="ad-direct" href="https://araplhn.org/4/2be068ff4a5c159842fcb203e26e0fcf" target="_blank" rel="noopener noreferrer sponsored" data-en="Sponsored Partner ↗" data-ar="شريك إعلاني ↗">Sponsored Partner ↗</a>
+  </div>
+
   <footer class="foot"><span>© 2026 PDFGO · Made for everyday files</span><span data-en="Files are processed by this server and are not stored as a public library." data-ar="تتم معالجة الملفات على هذا الخادم ولا تُعرض في مكتبة عامة.">Files are processed by this server and are not stored as a public library.</span></footer>
 </div>
 <div class="toast" id="toast"></div>
@@ -165,6 +184,7 @@ const SLUG=${JSON.stringify(t.slug)};
 const TOOL=${JSON.stringify({ slug: t.slug, ar: t.ar, title: t.title, subtitle: t.subtitle, ar_subtitle: t.ar_subtitle || t.subtitle })};
 </script>
 <script src="/tool.js"></script>
+<script data-cfasync="false" src="https://bauval.org/14/1fa0105e94f9d11d0b379d1d2cc63a6c"></script>
 </body>
 </html>
 `;
