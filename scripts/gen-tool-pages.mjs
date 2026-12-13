@@ -40,10 +40,16 @@ const dpiQuality = () => [
   { id: 'quality', type: 'select', label: ['Output quality', 'جودة الإخراج'], opts: [['75', '75% · Small file', '75% · حجم أصغر'], ['90', '90% · Recommended', '90% · موصى بها'], ['100', '100% · Maximum', '100% · قصوى']] },
 ];
 
+// Only show fields the backend actually honours for that tool (src/converter.ts):
+// - dpi: PDF rendering resolution & image→PDF page size
+// - quality: JPEG/WEBP output only (meaningless for PNG)
+const USES_DPI = ['pdf-to-jpg', 'pdf-to-png', 'pdf-to-webp', 'images-to-pdf', 'jpg-to-pdf', 'png-to-pdf', 'webp-to-pdf', 'heic-to-pdf', 'bmp-to-pdf', 'gif-to-pdf', 'svg-to-pdf'];
+const USES_QUALITY = ['pdf-to-jpg', 'pdf-to-webp', 'png-to-jpg', 'webp-to-jpg', 'heic-to-jpg', 'jpg-to-webp', 'svg-to-jpg'];
+
 for (const t of CATALOG) {
   const s = t.slug;
-  const usesDpi = ['pdf-to-jpg', 'pdf-to-png', 'pdf-to-webp', 'images-to-pdf', 'jpg-to-pdf', 'png-to-pdf', 'webp-to-pdf', 'heic-to-pdf', 'bmp-to-pdf', 'gif-to-pdf', 'svg-to-pdf'].includes(s);
-  const usesQuality = ['pdf-to-jpg', 'pdf-to-png', 'pdf-to-webp', 'png-to-jpg', 'webp-to-jpg', 'heic-to-jpg', 'jpg-to-png', 'heic-to-png', 'jpg-to-webp', 'svg-to-png', 'svg-to-jpg'].includes(s);
+  const usesDpi = USES_DPI.includes(s);
+  const usesQuality = USES_QUALITY.includes(s);
   if (!FIELDS[s] && usesDpi && usesQuality) FIELDS[s] = dpiQuality();
   else if (!FIELDS[s] && usesDpi) FIELDS[s] = [dpiQuality()[0]];
   else if (!FIELDS[s] && usesQuality) FIELDS[s] = [dpiQuality()[1]];
