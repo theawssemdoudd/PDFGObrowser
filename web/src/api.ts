@@ -183,6 +183,15 @@ function parseHeaderFilename(xhr: XMLHttpRequest, fallback: string): string {
   return basicMatch?.[1] || fallback;
 }
 
+const UPGRADE_CODES = new Set(['limit_daily', 'limit_file_size', 'limit_files', 'pro_tool', 'auth_required']);
+
+/** Tell the account UI that a request was refused because of the user's plan. */
+function signalPlanLimit(code?: string) {
+  if (code && UPGRADE_CODES.has(code) && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('pdfgo:upgrade', { detail: { code } }));
+  }
+}
+
 export function convert(
   slug: string,
   files: File[],
@@ -263,8 +272,9 @@ export function convert(
       let msg = `Conversion failed (${xhr.status})`;
       try {
         const text = await blob.text();
-        const parsed = JSON.parse(text) as { detail?: string };
+        const parsed = JSON.parse(text) as { detail?: string; code?: string };
         if (parsed?.detail) msg = parsed.detail;
+        signalPlanLimit(parsed?.code);
       } catch {
         // keep default message
       }
@@ -301,12 +311,14 @@ export async function analyzePdfWithAi(params: {
     signal: params.signal,
   });
   const data = (await res.json()) as {
+    code?: string;
     detail?: string;
     answer?: string;
     pageCount?: number;
     usedVisionFallback?: boolean;
   };
   if (!res.ok) {
+    signalPlanLimit(data.code);
     throw new Error(data.detail || `AI analysis failed (${res.status})`);
   }
   return {
@@ -342,8 +354,9 @@ export async function tuneImageWithAi(params: {
     body: fd,
     signal: params.signal,
   });
-  const data = (await res.json()) as Partial<AiImageTuneResult> & { detail?: string };
+  const data = (await res.json()) as Partial<AiImageTuneResult> & { detail?: string; code?: string };
   if (!res.ok) {
+    signalPlanLimit(data.code);
     throw new Error(data.detail || `AI image analysis failed (${res.status})`);
   }
   return {

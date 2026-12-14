@@ -7,6 +7,9 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import multer from 'multer';
 import { CATALOG } from './src/catalog.js';
+import { attachIdentity, createAuthRouter } from './src/auth.js';
+import { chargilyWebhook, createBillingRouter, stripeWebhook } from './src/billing.js';
+import { checkUploads, quotaPrecheck, recordSuccess } from './src/quota.js';
 import { runAiImageTune, runAiPdfAssistant, type AiPdfTask } from './src/ai.js';
 import { ClientError, convertFiles, findBinary } from './src/converter.js';
 import {
@@ -66,6 +69,15 @@ const upload = multer({
     files: 30,
   },
 });
+
+// Payment webhooks need the raw request body for signature verification,
+// so they are registered before the JSON body parser.
+app.post('/api/billing/webhook/stripe', express.raw({ type: '*/*', limit: '1mb' }), stripeWebhook);
+app.post('/api/billing/webhook/chargily', express.raw({ type: '*/*', limit: '1mb' }), chargilyWebhook);
+
+app.use(express.json({ limit: '32kb' }));
+app.use('/api/auth', attachIdentity, createAuthRouter());
+app.use('/api/billing', attachIdentity, createBillingRouter());
 
 app.get('/docs', (_req: Request, res: Response) => {
   res.type('html').send(`<!doctype html>
@@ -146,7 +158,7 @@ app.get('/api/tools', (_req: Request, res: Response) => {
   res.json(CATALOG);
 });
 
-app.post('/api/convert', convertLimiter, upload.array('files', 30), async (req: Request, res: Response) => {
+app.post('/api/convert', convertLimiter, attachIdentity, quotaPrecheck(MAX_UPLOAD_MB), upload.array('files', 30), async (req: Request, res: Response) => {
   const uploaded = (req.files as Express.Multer.File[] | undefined) || [];
   const abortCtl = new AbortController();
   const onClose = () => {
@@ -168,6 +180,12 @@ app.post('/api/convert', convertLimiter, upload.array('files', 30), async (req: 
     }
     if (uploaded.length > 30) {
       res.status(400).json({ detail: 'Maximum 30 files per conversion.' });
+      return;
+    }
+
+    const quotaFail = checkUploads(req, uploaded, slug, MAX_UPLOAD_MB);
+    if (quotaFail) {
+      res.status(quotaFail.status).json({ detail: quotaFail.detail, code: quotaFail.code });
       return;
     }
 
@@ -225,6 +243,8 @@ app.post('/api/convert', convertLimiter, upload.array('files', 30), async (req: 
     const encodedName = encodeURIComponent(result.filename);
     const asciiFallback = result.filename.replace(/[^\x20-\x7E]+/g, '_').replace(/"/g, '');
 
+    await recordSuccess(req, slug, result.filename, result.data.length);
+
     res.setHeader('Content-Type', result.mimeType);
     res.setHeader(
       'Content-Disposition',
@@ -256,7 +276,7 @@ app.post('/api/convert', convertLimiter, upload.array('files', 30), async (req: 
   }
 });
 
-app.post('/api/ai/pdf', convertLimiter, upload.single('file'), async (req: Request, res: Response) => {
+app.post('/api/ai/pdf', convertLimiter, attachIdentity, quotaPrecheck(MAX_UPLOAD_MB), upload.single('file'), async (req: Request, res: Response) => {
   const file = req.file;
   const abortCtl = new AbortController();
   const onClose = () => {
@@ -271,6 +291,11 @@ app.post('/api/ai/pdf', convertLimiter, upload.single('file'), async (req: Reque
     }
     if (file.size === 0) {
       throw new ClientError(400, `${file.originalname}: file is empty.`);
+    }
+    const aiFail = checkUploads(req, [file], 'ai-pdf-assistant', MAX_UPLOAD_MB);
+    if (aiFail) {
+      res.status(aiFail.status).json({ detail: aiFail.detail, code: aiFail.code });
+      return;
     }
     const ext = path.extname(file.originalname || '').toLowerCase();
     if (ext !== '.pdf') {
@@ -294,6 +319,7 @@ app.post('/api/ai/pdf', convertLimiter, upload.single('file'), async (req: Reque
     });
 
     if (abortCtl.signal.aborted || res.writableEnded) return;
+    await recordSuccess(req, 'ai-pdf-assistant', file.originalname || 'document.pdf', file.size);
     res.json(out);
   } catch (err) {
     if (res.headersSent) return;
@@ -315,7 +341,7 @@ app.post('/api/ai/pdf', convertLimiter, upload.single('file'), async (req: Reque
   }
 });
 
-app.post('/api/ai/image-tune', convertLimiter, upload.single('file'), async (req: Request, res: Response) => {
+app.post('/api/ai/image-tune', convertLimiter, attachIdentity, quotaPrecheck(MAX_UPLOAD_MB), upload.single('file'), async (req: Request, res: Response) => {
   const file = req.file;
   const abortCtl = new AbortController();
   const onClose = () => {
@@ -330,6 +356,11 @@ app.post('/api/ai/image-tune', convertLimiter, upload.single('file'), async (req
     }
     if (file.size === 0) {
       throw new ClientError(400, `${file.originalname}: file is empty.`);
+    }
+    const imgFail = checkUploads(req, [file], 'ai-image-tune', MAX_UPLOAD_MB);
+    if (imgFail) {
+      res.status(imgFail.status).json({ detail: imgFail.detail, code: imgFail.code });
+      return;
     }
     const ext = path.extname(file.originalname || '').toLowerCase().replace(/^\./, '');
     const allowedImg = new Set(['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'bmp', 'tiff', 'tif', 'svg']);
@@ -346,6 +377,7 @@ app.post('/api/ai/image-tune', convertLimiter, upload.single('file'), async (req
     });
 
     if (abortCtl.signal.aborted || res.writableEnded) return;
+    await recordSuccess(req, 'ai-image-tune', file.originalname || 'image', file.size);
     res.json(out);
   } catch (err) {
     if (res.headersSent) return;

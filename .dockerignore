@@ -6,3 +6,5 @@ api
 storage
 public/assets
 *.log
+
+.data

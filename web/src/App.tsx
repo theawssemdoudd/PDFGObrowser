@@ -18,6 +18,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { fetchTools, fmt, GROUPS, GROUPS_AR, MAX_MB, type Job, type Tool } from './api';
+import { AccountButton } from './account';
 import { AdSection } from './Ads';
 import { OfflineIndicator, PWAInstallButton } from './pwa';
 import { Btn, Empty, FileIcon, Status, Toaster, cx, toast } from './ui';
@@ -369,7 +370,11 @@ export default function App() {
               ))}
             </nav>
           </div>
+          <div className="md:hidden">
+            <AccountButton lang={lang} compact />
+          </div>
           <div className="hidden md:flex md:flex-col md:gap-2">
+            <AccountButton lang={lang} />
             <PWAInstallButton lang={lang} compact />
             <a
               href={routePath(view, tool?.slug || pendingSlug, isAr ? 'en' : 'ar')}
@@ -953,6 +958,7 @@ function Landing({
         </nav>
         <div className="flex items-center gap-2 shrink-0">
           <PWAInstallButton lang={lang} compact />
+          <AccountButton lang={lang} compact />
           <a
             href={routePath('landing', '', isAr ? 'en' : 'ar')}
             onClick={spaClick(() => setLang(isAr ? 'en' : 'ar'))}

@@ -1,19 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import type { Db } from './db.js';
 
 export type MembershipTier = 'guest' | 'standard' | 'premium';
-
-export interface FirebaseWebConfig {
-  projectId: string;
-  appId: string;
-  apiKey: string;
-  authDomain: string;
-  firestoreDatabaseId: string;
-  storageBucket?: string;
-  messagingSenderId?: string;
-  measurementId?: string;
-  oAuthClientId?: string;
-}
 
 export interface TierPolicy {
   tier: MembershipTier;
@@ -23,133 +10,56 @@ export interface TierPolicy {
   allowProTools: boolean;
 }
 
-export const PRO_TOOL_SLUGS = new Set([
-  'pdf-ocr',
-  'pdf-to-pdfa',
-  'pdf-extract-images',
-]);
+export const PRO_TOOL_SLUGS = new Set(['pdf-ocr', 'pdf-to-pdfa', 'pdf-extract-images']);
 
 export const TIER_POLICIES: Record<MembershipTier, TierPolicy> = {
-  guest: {
-    tier: 'guest',
-    maxFileMb: 10,
-    maxFiles: 1,
-    dailyLimit: 5,
-    allowProTools: false,
-  },
-  standard: {
-    tier: 'standard',
-    maxFileMb: 25,
-    maxFiles: 5,
-    dailyLimit: 20,
-    allowProTools: false,
-  },
-  premium: {
-    tier: 'premium',
-    maxFileMb: 100,
-    maxFiles: 30,
-    dailyLimit: null,
-    allowProTools: true,
-  },
+  guest: { tier: 'guest', maxFileMb: 10, maxFiles: 1, dailyLimit: 5, allowProTools: false },
+  standard: { tier: 'standard', maxFileMb: 25, maxFiles: 5, dailyLimit: 20, allowProTools: false },
+  premium: { tier: 'premium', maxFileMb: 100, maxFiles: 30, dailyLimit: null, allowProTools: true },
 };
 
-export function loadFirebaseConfig(rootDir: string = process.cwd()): FirebaseWebConfig | null {
-  try {
-    const raw = process.env.BUNDLED_FIREBASE_CONFIG;
-    if (raw) {
-      return JSON.parse(raw) as FirebaseWebConfig;
-    }
-    const filePath = path.join(rootDir, 'firebase-applet-config.json');
-    if (fs.existsSync(filePath)) {
-      return JSON.parse(fs.readFileSync(filePath, 'utf8')) as FirebaseWebConfig;
-    }
-  } catch {
-    return null;
-  }
-  return null;
+export const GRACE_MS = 3 * 24 * 60 * 60 * 1000; // keep access 3 days after a failed renewal
+
+export interface SubscriptionRow {
+  id: string;
+  user_id: string;
+  provider: string;
+  provider_customer_id: string | null;
+  provider_sub_id: string | null;
+  cycle: string;
+  status: string;
+  current_period_end: number | null;
+  cancel_at_period_end: number;
 }
 
-export interface VerifiedAuthUser {
-  uid: string;
-  email: string;
-  emailVerified: boolean;
+/** A subscription grants Premium while it is in good standing and its paid period (+ grace) has not run out. */
+export function subscriptionIsActive(sub: SubscriptionRow | undefined, now = Date.now()): boolean {
+  if (!sub) return false;
+  if (!['active', 'trialing', 'past_due'].includes(sub.status)) return false;
+  if (sub.current_period_end == null) return false;
+  return sub.current_period_end + GRACE_MS > now;
 }
 
-export async function verifyFirebaseIdToken(
-  idToken: string,
-  apiKey: string
-): Promise<VerifiedAuthUser> {
-  const res = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken }),
-    }
-  );
-  if (!res.ok) {
-    throw new Error('Invalid or expired session token');
-  }
-  const data = (await res.json()) as {
-    users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
-  };
-  const user = data.users?.[0];
-  if (!user?.localId) {
-    throw new Error('Invalid authentication account');
-  }
-  return {
-    uid: user.localId,
-    email: user.email || '',
-    emailVerified: Boolean(user.emailVerified),
-  };
+export async function getSubscription(db: Db, userId: string) {
+  return db.get<SubscriptionRow>('SELECT * FROM subscriptions WHERE user_id = ?', [userId]);
 }
 
-interface FirestoreFieldVal {
-  stringValue?: string;
-  integerValue?: string;
+export async function resolveTier(
+  db: Db,
+  user: { id: string; role: string } | null
+): Promise<{ tier: MembershipTier; subscription?: SubscriptionRow }> {
+  if (!user) return { tier: 'guest' };
+  if (user.role === 'admin') return { tier: 'premium' };
+  const subscription = await getSubscription(db, user.id);
+  return { tier: subscriptionIsActive(subscription) ? 'premium' : 'standard', subscription };
 }
 
-export interface UserMembershipState {
-  tier: 'standard' | 'premium';
-  dailyCount: number;
-  dailyDate: string;
+/** Plans offered for purchase. Amounts are in the minor unit of each currency (cents / centimes). */
+export interface Plan {
+  cycle: 'monthly' | 'yearly';
+  days: number;
 }
-
-export async function getUserMembershipState(
-  uid: string,
-  idToken: string,
-  cfg: FirebaseWebConfig
-): Promise<UserMembershipState> {
-  const today = new Date().toISOString().slice(0, 10);
-  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-    cfg.projectId
-  )}/databases/${encodeURIComponent(
-    cfg.firestoreDatabaseId
-  )}/documents/users/${encodeURIComponent(uid)}`;
-
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${idToken}` },
-  });
-
-  if (res.status === 404) {
-    return { tier: 'standard', dailyCount: 0, dailyDate: today };
-  }
-  if (!res.ok) {
-    throw new Error('Could not verify membership status');
-  }
-
-  const doc = (await res.json()) as {
-    fields?: Record<string, FirestoreFieldVal>;
-  };
-  const fields = doc.fields || {};
-  const rawTier = fields.tier?.stringValue === 'premium' ? 'premium' : 'standard';
-  const planStatus = fields.planStatus?.stringValue || 'active';
-  const tier: 'standard' | 'premium' =
-    rawTier === 'premium' && planStatus === 'active' ? 'premium' : 'standard';
-
-  const savedDate = fields.dailyDate?.stringValue || today;
-  const savedCount = Number(fields.dailyCount?.integerValue || '0');
-  const dailyCount = savedDate === today && Number.isFinite(savedCount) ? savedCount : 0;
-
-  return { tier, dailyCount, dailyDate: today };
-}
+export const PLANS: Plan[] = [
+  { cycle: 'monthly', days: 30 },
+  { cycle: 'yearly', days: 365 },
+];
