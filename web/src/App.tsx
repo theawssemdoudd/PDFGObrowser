@@ -18,6 +18,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { fetchTools, fmt, GROUPS, GROUPS_AR, MAX_MB, type Job, type Tool } from './api';
+import { AdSection } from './Ads';
 import { OfflineIndicator, PWAInstallButton } from './pwa';
 import { Btn, Empty, FileIcon, Status, Toaster, cx, toast } from './ui';
 import Workspace from './Workspace';
@@ -326,6 +327,7 @@ export default function App() {
             }}
           />
         )}
+        <AdSection key={`${view}-${tool?.slug || 'all'}`} lang={lang} />
       </main>
       <Toaster />
       <OfflineIndicator lang={lang} />
@@ -1002,6 +1004,10 @@ function Landing({
         ))}
       </section>
 
+      <div className="mx-auto max-w-5xl px-5 pb-10">
+        <AdSection lang={lang} />
+      </div>
+
       <footer className="border-t border-line py-8 text-center text-xs text-muted">
         © {new Date().getFullYear()} PDFGO ·{' '}
         <button onClick={() => go('all')} className="underline">
@@ -1056,6 +1062,9 @@ function LegalView({ mode, lang, back }: { mode: 'privacy' | 'terms'; lang: 'en'
             <p>Processing is provided within documented limits (up to {MAX_MB} MB per file, up to 30 files per batch, and standard fair-use rate limits).</p>
           </>
         )}
+      </div>
+      <div className="mt-8">
+        <AdSection lang={lang} />
       </div>
     </div>
   );
