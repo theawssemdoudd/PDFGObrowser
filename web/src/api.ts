@@ -39,6 +39,13 @@ export const GROUPS: Record<string, string> = {
   images: 'Images',
 };
 
+export const GROUPS_AR: Record<string, string> = {
+  pdf_tools: 'أدوات PDF',
+  to_pdf: 'إلى PDF',
+  from_pdf: 'من PDF',
+  images: 'الصور',
+};
+
 export let MAX_MB = 100;
 
 const SAMPLE_TOOLS: Tool[] = [
@@ -47,6 +54,7 @@ const SAMPLE_TOOLS: Tool[] = [
     title: 'Compress PDF',
     ar: 'ضغط ملف PDF',
     subtitle: 'Shrink file size with low, medium, or high presets',
+    ar_subtitle: 'تقليل حجم ملف PDF بثلاث مستويات ضغط ذكية',
     ext: ['pdf'],
     out: 'pdf',
     group: 'pdf_tools',
@@ -58,6 +66,7 @@ const SAMPLE_TOOLS: Tool[] = [
     title: 'Merge PDFs',
     ar: 'دمج ملفات PDF',
     subtitle: 'Combine multiple PDF documents in order',
+    ar_subtitle: 'دمج عدة ملفات PDF في مستند واحد مرتب',
     ext: ['pdf'],
     out: 'pdf',
     group: 'pdf_tools',
@@ -69,6 +78,7 @@ const SAMPLE_TOOLS: Tool[] = [
     title: 'Word → PDF',
     ar: 'Word إلى PDF',
     subtitle: 'Convert DOC & DOCX documents preserving layout',
+    ar_subtitle: 'تحويل مستندات وورد DOC و DOCX مع الحفاظ على التنسيق',
     ext: ['doc', 'docx'],
     out: 'pdf',
     group: 'to_pdf',
@@ -80,6 +90,7 @@ const SAMPLE_TOOLS: Tool[] = [
     title: 'PDF → JPG',
     ar: 'PDF إلى صور JPG',
     subtitle: 'Render PDF pages as crisp JPG images',
+    ar_subtitle: 'تحويل صفحات PDF إلى صور JPG عالية الجودة',
     ext: ['pdf'],
     out: 'jpg',
     group: 'from_pdf',
@@ -118,7 +129,7 @@ export async function fetchTools(): Promise<{ tools: Tool[]; live: boolean }> {
   }
 }
 
-function parseFilename(xhr: XMLHttpRequest, fallback: string): string {
+function parseHeaderFilename(xhr: XMLHttpRequest, fallback: string): string {
   const xName = xhr.getResponseHeader('X-Output-Name');
   if (xName) {
     try {
@@ -146,7 +157,7 @@ export function convert(
   opts: Opts,
   onProgress?: (ratio: number) => void,
   signal?: AbortSignal
-): Promise<{ blob: Blob; name: string }> {
+): Promise<{ blob: Blob; name: string; note?: string }> {
   return new Promise((resolve, reject) => {
     const fd = new FormData();
     fd.append('slug', slug);
@@ -185,7 +196,16 @@ export function convert(
       const blob = xhr.response instanceof Blob ? xhr.response : new Blob();
       if (xhr.status >= 200 && xhr.status < 300) {
         if (onProgress) onProgress(1);
-        resolve({ blob, name: parseFilename(xhr, `${slug}-result`) });
+        const rawNote = xhr.getResponseHeader('X-Pdfgo-Note');
+        let note: string | undefined;
+        if (rawNote) {
+          try {
+            note = decodeURIComponent(rawNote);
+          } catch {
+            note = rawNote;
+          }
+        }
+        resolve({ blob, name: parseHeaderFilename(xhr, `${slug}-result`), note });
         return;
       }
       let msg = `Conversion failed (${xhr.status})`;

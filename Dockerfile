@@ -8,16 +8,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
     tesseract-ocr-ara \
     tesseract-ocr-eng \
+    libreoffice-writer \
+    libreoffice-calc \
+    libreoffice-impress \
+    imagemagick \
     fonts-dejavu-core \
+    fonts-urw-base35 \
     ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-COPY package.json ./
+COPY package.json bun.lock* ./
 RUN npm install --no-audit --no-fund
 
 COPY tsconfig.json vite.config.ts server.ts ./
+COPY data ./data
 COPY src ./src
 COPY web ./web
 COPY scripts ./scripts

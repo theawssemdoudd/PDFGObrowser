@@ -22,10 +22,12 @@ export interface ConvertOptions {
   quality?: number;
   dpi?: number;
   ocr_lang?: string;
+  signal?: AbortSignal;
 }
 
 export interface ConvertResult {
   data: Buffer;
   filename: string;
   mimeType: string;
+  note?: string;
 }
