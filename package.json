@@ -29,8 +29,5 @@
     "tsx": "^4.23.15",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.75.0"
-  },
-  "devDependencies": {
-    "@firebase/eslint-plugin-security-rules": "^0.0.2"
   }
 }
