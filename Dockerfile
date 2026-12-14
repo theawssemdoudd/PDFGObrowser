@@ -17,11 +17,12 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --no-audit --no-fund
 
-COPY tsconfig.json server.ts ./
+COPY tsconfig.json vite.config.ts server.ts ./
 COPY src ./src
-COPY public ./public
+COPY web ./web
+COPY scripts ./scripts
 
-RUN npx tsc --noEmit false --outDir dist
+RUN npm run build && npx tsc --noEmit false --outDir dist
 
 EXPOSE 10000
 

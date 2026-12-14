@@ -12,7 +12,7 @@ await esbuild.build({
   target: 'node22',
   format: 'cjs',
   outfile: 'api/index.cjs',
-  external: ['sharp', 'pdfjs-dist'],
+  external: ['sharp', 'pdfjs-dist', 'vite'],
   footer: {
     js: 'if (module.exports && module.exports.default) { module.exports = module.exports.default; }',
   },

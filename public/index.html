@@ -1,33 +1,845 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>PDFGO — Your files, simplified</title><meta name="description" content="Convert, organize, and optimize PDF documents, office files, and images in seconds."><meta property="og:title" content="PDFGO — Your files, simplified"><meta property="og:description" content="Convert, organize, and optimize PDF documents, office files, and images in seconds."><link rel="stylesheet" href="/site.css"></head><body><div class="wrap"><header class="top"><div class="brand"><div class="logo">P</div><div>PDFGO<small>TOOLS THAT JUST WORK</small></div></div><div class="topright"><button class="ghost" id="lang">العربية</button><button class="ghost" onclick="location.href='/docs'">API</button></div></header>
-<section class="hero"><div><div class="eyebrow" data-en="THE SMART FILE WORKSPACE" data-ar="مساحة ذكية للتعامل مع الملفات">THE SMART FILE WORKSPACE</div><h1 data-en="Your files.<br><span>Simplified.</span>" data-ar="ملفاتك،<br><span>بكل بساطة.</span>">Your files.<br><span>Simplified.</span></h1><p data-en="Convert, organize and optimize documents in seconds. A clean workspace for the file tasks you do every day." data-ar="حوّل مستنداتك ونظّمها وحسّنها في ثوانٍ. مساحة بسيطة لإنجاز مهام الملفات اليومية.">Convert, organize and optimize documents in seconds. A clean workspace for the file tasks you do every day.</p><div class="stats"><div class="stat"><strong id="toolcount">42+</strong><span data-en="FILE TOOLS" data-ar="أداة للملفات">FILE TOOLS</span></div><div class="stat"><strong>100 MB</strong><span data-en="MAX FILE SIZE" data-ar="أقصى حجم للملف">MAX FILE SIZE</span></div><div class="stat"><strong>24/7</strong><span data-en="READY TO USE" data-ar="متاح للاستخدام">READY TO USE</span></div></div></div><img src="/static/hero.jpg" alt="PDFGO file workspace"></section>
-<div class="ad-slot ad-banner"><script>atOptions={'key':'cfe09eabf941dea904648cabd1077e3e','format':'iframe','height':60,'width':468,'params':{}};</script><script data-cfasync="false" src="https://bauval.org/22/cfe09eabf941dea904648cabd1077e3e"></script></div>
-<section class="workspace"><main class="panel mainpanel"><div class="sectionhead"><h2 data-en="Choose a tool" data-ar="اختر أداة">Choose a tool</h2><span class="muted" id="shown">42 tools</span></div><input id="search" class="search" placeholder="Search tools..." autocomplete="off"><div class="categories" id="categories"></div><div class="tools" id="tools"></div></main>
-<aside class="panel side"><h3 data-en="Conversion workspace" data-ar="مساحة التحويل">Conversion workspace</h3><div class="muted" data-en="Select a tool, add files, and get your result." data-ar="اختر الأداة وأضف ملفاتك ثم احصل على النتيجة.">Select a tool, add files, and get your result.</div><div class="selectedname"><b id="chosen" data-en="No tool selected" data-ar="لم يتم اختيار أداة">No tool selected</b><small id="description">Choose one of the tools to get started.</small></div><div class="drop" id="drop"><div class="cloud">☁️</div><b data-en="Drop files here" data-ar="أفلت الملفات هنا">Drop files here</b><small data-en="or click to browse · up to 100 MB per file" data-ar="أو اضغط لاختيار الملفات · حتى 100 ميغابايت">or click to browse · up to 100 MB per file</small><input id="files" type="file" hidden multiple></div><div class="filelist" id="filelist"></div><div class="options" id="options"></div><button class="primary" id="convert" disabled data-en="Convert now →" data-ar="ابدأ التحويل ←">Convert now →</button><div class="status" id="status"></div><div class="result" id="result"><div class="result-head"><span class="result-icon">✓</span><b data-en="Your file is ready" data-ar="ملفك جاهز للتحميل">Your file is ready</b></div><div class="result-meta" id="result-meta"></div><a id="download" href="#" download>Download file ↓</a></div><div class="history"><h4 data-en="Recent conversions" data-ar="التحويلات الأخيرة">Recent conversions</h4><div id="historylist" class="empty">No conversions yet</div></div></aside></section>
-<div class="ad-slot ad-native"><script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/c43bcf6a18abac0aff71de5391cd238a"></script><div id="container-c43bcf6a18abac0aff71de5391cd238a"></div><a class="ad-direct" href="https://araplhn.org/4/2be068ff4a5c159842fcb203e26e0fcf" target="_blank" rel="noopener noreferrer sponsored" data-en="Sponsored Partner ↗" data-ar="شريك إعلاني ↗">Sponsored Partner ↗</a></div>
-<footer class="foot"><span>© 2026 PDFGO · Made for everyday files</span><span data-en="Files are processed by this server and are not stored as a public library." data-ar="تتم معالجة الملفات على هذا الخادم ولا تُعرض في مكتبة عامة.">Files are processed by this server and are not stored as a public library.</span></footer></div><div class="toast" id="toast"></div>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111F">
+<title>PDFGO File Studio — Fast, Private Document &amp; Image Conversion</title>
+<meta name="description" content="Convert, merge, split, compress, and OCR PDFs, Office documents, and images in one clean, private workspace. 42+ tools, up to 100 MB, no sign-up.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PDFGO File Studio">
+<meta property="og:title" content="PDFGO File Studio — Every file task. One clean workspace.">
+<meta property="og:description" content="Convert, merge, split, compress, and OCR PDFs, Office documents, and images in seconds with zero friction.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PDFGO File Studio — Every file task. One clean workspace.">
+<meta name="twitter:description" content="42+ fast, private file conversion tools with batch support and native Arabic RTL.">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"PDFGO File Studio","applicationCategory":"UtilitiesApplication","operatingSystem":"All","description":"Convert, organize, and optimize PDF documents, Office files, and images in one clean workspace.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M12.5 12.5L15 15l-2.5 2.5"/></svg>
+      </span>
+      <span>PDFGO File Studio</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#explorer" data-en="Tools" data-ar="الأدوات">Tools</a>
+      <a href="#features" data-en="Features" data-ar="المميزات">Features</a>
+      <a href="#pricing" data-en="Plans" data-ar="الباقات">Plans</a>
+      <a href="#how-it-works" data-en="How it works" data-ar="كيف يعمل">How it works</a>
+      <a href="/docs" data-en="API" data-ar="واجهة API">API</a>
+    </nav>
+    <div class="header-actions">
+      <button class="lang-btn" id="lang" type="button">العربية</button>
+      <span id="auth-slot"></span>
+      <a class="cta-btn" href="#explorer" data-en="Start converting" data-ar="ابدأ التحويل">Start converting</a>
+    </div>
+  </div>
+</header>
+
+<section class="hero-band">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <div class="hero-kicker" data-en="PDFGO File Studio" data-ar="منصة PDFGO File Studio">PDFGO File Studio</div>
+      <h1 data-en="Every file task. <span>One clean workspace.</span>" data-ar="كل مهام ملفاتك. <span>في مساحة عمل واحدة.</span>">Every file task. <span>One clean workspace.</span></h1>
+      <p class="hero-desc" data-en="Convert, merge, compress, and extract documents and images in seconds. Built for speed, privacy, and zero friction—no accounts or watermarks." data-ar="حوّل وادمج واضغط واستخرج المستندات والصور في ثوانٍ. مساحة احترافية مصممة للسرعة والخصوصية بدون تسجيل أو علامات مائية.">Convert, merge, compress, and extract documents and images in seconds. Built for speed, privacy, and zero friction—no accounts or watermarks.</p>
+      <div class="hero-actions">
+        <a class="btn-hero-primary" href="#explorer" data-en="Start converting →" data-ar="ابدأ التحويل ←">Start converting →</a>
+        <a class="btn-hero-secondary" href="/docs" data-en="Explore REST API" data-ar="استكشف واجهة API">Explore REST API</a>
+      </div>
+      <div class="hero-metrics">
+        <div class="metric-item"><strong id="toolcount">42+</strong><span data-en="File tools" data-ar="أداة متخصصة">File tools</span></div>
+        <div class="metric-item"><strong>100 MB</strong><span data-en="Max per file" data-ar="الحد الأقصى للملف">Max per file</span></div>
+        <div class="metric-item"><strong data-en="No sign-up" data-ar="بدون تسجيل">No sign-up</strong><span data-en="Instant access" data-ar="استخدام فوري">Instant access</span></div>
+      </div>
+    </div>
+
+    <div class="hero-stage" aria-label="Interactive conversion preview">
+      <div class="stage-tabs" role="tablist">
+        <button class="stage-tab active" type="button" data-stage="word-to-pdf">Word → PDF</button>
+        <button class="stage-tab" type="button" data-stage="images-to-pdf">Images → PDF</button>
+        <button class="stage-tab" type="button" data-stage="pdf-compress">Compress PDF</button>
+        <button class="stage-tab" type="button" data-stage="pdf-to-excel">PDF → Excel</button>
+      </div>
+      <div class="stage-pipeline">
+        <div class="stage-file">
+          <span class="stage-file-ext" id="stage-in-ext">DOCX</span>
+          <span class="stage-file-name" id="stage-in-name">Q4_Financial_Report.docx</span>
+          <span class="stage-file-meta" id="stage-in-meta">2.4 MB · Layout preserved</span>
+        </div>
+        <div class="stage-bridge" aria-hidden="true">
+          <div class="stage-node">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          </div>
+        </div>
+        <div class="stage-file stage-file-out">
+          <span class="stage-file-ext" id="stage-out-ext">PDF</span>
+          <span class="stage-file-name" id="stage-out-name">Q4_Financial_Report.pdf</span>
+          <span class="stage-file-meta" id="stage-out-meta">1.1 MB · Ready to share</span>
+        </div>
+      </div>
+      <div class="stage-footer">
+        <span class="stage-spec" id="stage-spec" data-en="Preset: Print-ready PDF · Zero watermarks" data-ar="الإعداد: PDF جاهز للطباعة · بدون علامات مائية">Preset: Print-ready PDF · Zero watermarks</span>
+        <button class="stage-try" id="stage-try" type="button" data-en="Load in workspace →" data-ar="افتح في مساحة العمل ←">Load in workspace →</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="trust-strip" aria-label="Platform guarantees">
+  <div class="wrap trust-grid">
+    <div class="trust-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      <div><span data-en="Private by design" data-ar="خصوصية كاملة">Private by design</span><small data-en="Processed per request, never indexed" data-ar="معالجة فورية دون أرشفة الملفات">Processed per request, never indexed</small></div>
+    </div>
+    <div class="trust-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+      <div><span data-en="No sign-up" data-ar="بدون تسجيل">No sign-up</span><small data-en="Start converting in one click" data-ar="ابدأ التحويل مباشرة بدون حساب">Start converting in one click</small></div>
+    </div>
+    <div class="trust-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/></svg>
+      <div><span data-en="Arabic RTL" data-ar="دعم عربي RTL">Arabic RTL</span><small data-en="Full bilingual UI &amp; Arabic OCR" data-ar="واجهة ثنائية اللغة وتعرف ضوئي عربي">Full bilingual UI &amp; Arabic OCR</small></div>
+    </div>
+    <div class="trust-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      <div><span data-en="Batch ready" data-ar="جاهز للدفعات">Batch ready</span><small data-en="Up to 30 files per operation" data-ar="حتى 30 ملفًا في العملية الواحدة">Up to 30 files per operation</small></div>
+    </div>
+  </div>
+</section>
+
+<section class="workspace-section" id="explorer">
+  <div class="wrap workspace">
+    <main class="panel mainpanel">
+      <div class="sectionhead">
+        <h2 data-en="Tool Explorer" data-ar="مستكشف الأدوات">Tool Explorer</h2>
+        <span class="muted tabular" id="shown">42 tools</span>
+      </div>
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="search" class="search" type="search" placeholder="Search 42+ tools (e.g. Word, compress, OCR, HEIC)..." autocomplete="off">
+      </div>
+      <div class="categories" id="categories" role="tablist"></div>
+      <div class="tools" id="tools"></div>
+    </main>
+
+    <aside class="panel side" id="conversion-panel">
+      <div class="panel-head">
+        <h3 data-en="Conversion Panel" data-ar="لوحة التحويل">Conversion Panel</h3>
+        <a class="dedicated-link" id="dedicated-link" href="/tools/pdf-compress/" style="display:none" data-en="Open tool page →" data-ar="صفحة الأداة ←">Open tool page →</a>
+      </div>
+      <div class="muted" data-en="Select any tool on the left to configure and convert immediately." data-ar="اختر أي أداة من القائمة لضبط الإعدادات والتحويل فورًا.">Select any tool on the left to configure and convert immediately.</div>
+      <div class="plan-bar" id="active-plan-note"></div>
+
+      <div class="selectedname" id="selected-box">
+        <div class="selected-meta">
+          <b id="chosen" data-en="No tool selected" data-ar="لم يتم اختيار أداة">No tool selected</b>
+          <span class="selected-flow" id="chosen-flow"></span>
+        </div>
+        <small id="description" data-en="Click a tool card to load its formats and smart settings." data-ar="اضغط على أي أداة لتحميل صيغها وإعداداتها الذكية.">Click a tool card to load its formats and smart settings.</small>
+      </div>
+
+      <div class="drop disabled" id="drop" tabindex="0" role="button" aria-label="Upload files">
+        <div class="drop-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <b id="drop-title" data-en="Select a tool first" data-ar="اختر أداة أولاً">Select a tool first</b>
+        <small id="drop-sub" data-en="Supports drag &amp; drop · max 100 MB per file" data-ar="يدعم السحب والإفلات · بحد أقصى 100 ميغابايت">Supports drag &amp; drop · max 100 MB per file</small>
+        <input id="files" type="file" hidden multiple>
+      </div>
+
+      <div class="filelist" id="filelist"></div>
+      <div class="options" id="options"></div>
+
+      <button class="primary" id="convert" type="button" disabled data-en="Convert now →" data-ar="ابدأ التحويل ←">Convert now →</button>
+      <div class="progress-track" id="progress"><div class="progress-bar"></div></div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+
+      <div class="result" id="result">
+        <div class="result-head">
+          <span class="result-icon">✓</span>
+          <b data-en="Your file is ready" data-ar="ملفك جاهز للتحميل">Your file is ready</b>
+        </div>
+        <div class="result-meta" id="result-meta"></div>
+        <a id="download" href="#" download data-en="Download file ↓" data-ar="تحميل الملف ↓">Download file ↓</a>
+      </div>
+
+      <div class="history">
+        <div class="history-head">
+          <h4 data-en="Recent conversions" data-ar="التحويلات الأخيرة">Recent conversions</h4>
+          <button class="history-clear" id="clear-history" type="button" style="display:none" data-en="Clear" data-ar="مسح">Clear</button>
+        </div>
+        <div id="historylist" class="empty">No conversions yet</div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section class="section-block" id="features">
+  <div class="wrap">
+    <div class="section-intro">
+      <div class="section-kicker" data-en="Built for modern teams" data-ar="مصمم لفرق العمل الحديثة">Built for modern teams</div>
+      <h2 data-en="Everything you need for document workflows" data-ar="كل ما تحتاجه لإدارة وتحويل المستندات">Everything you need for document workflows</h2>
+      <p data-en="Fast, predictable processing across PDFs, spreadsheets, slides, and modern image formats." data-ar="معالجة سريعة وموثوقة لملفات PDF والجداول والعروض التقديمية وصيغ الصور الحديثة.">Fast, predictable processing across PDFs, spreadsheets, slides, and modern image formats.</p>
+    </div>
+
+    <div class="bento-grid">
+      <article class="bento-card wide">
+        <div class="bento-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+        <h3 data-en="High-speed processing pipeline" data-ar="سرعة معالجة فائقة">High-speed processing pipeline</h3>
+        <p data-en="In-memory staging and native rendering engines deliver crisp conversions without waiting in queues or reloading pages." data-ar="تجهيز فوري في الذاكرة ومحركات تحويل دقيقة تمنحك نتائج واضحة في ثوانٍ بدون انتظار أو إعادة تحميل.">In-memory staging and native rendering engines deliver crisp conversions without waiting in queues or reloading pages.</p>
+      </article>
+
+      <article class="bento-card">
+        <div class="bento-ico teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+        <h3 data-en="Privacy by design" data-ar="خصوصية وأمان">Privacy by design</h3>
+        <p data-en="Files are processed strictly to generate your download and are never stored as a public archive." data-ar="تُعالج الملفات لإنتاج نتيجتك فقط ولا تُحفظ في أي مكتبة عامة أو تُستخدم لأغراض أخرى.">Files are processed strictly to generate your download and are never stored as a public archive.</p>
+      </article>
+
+      <article class="bento-card">
+        <div class="bento-ico cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></div>
+        <h3 data-en="Multi-file batch ready" data-ar="دعم الدفعات المتعددة">Multi-file batch ready</h3>
+        <p data-en="Merge multiple PDFs or combine up to 30 JPG, PNG, WEBP, and HEIC images into one organized document." data-ar="ادمج عدة ملفات PDF أو اجمع حتى 30 صورة بصيغ مختلفة في مستند PDF واحد مرتب.">Merge multiple PDFs or combine up to 30 JPG, PNG, WEBP, and HEIC images into one organized document.</p>
+      </article>
+
+      <article class="bento-card">
+        <div class="bento-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></div>
+        <h3 data-en="Smart tool controls" data-ar="إعدادات ذكية مخصصة">Smart tool controls</h3>
+        <p data-en="Adjust DPI resolution, output quality, compression presets, page ranges, and OCR languages per task." data-ar="تحكم في الدقة DPI وجودة الإخراج ومستوى الضغط ونطاق الصفحات ولغة التعرف الضوئي لكل أداة.">Adjust DPI resolution, output quality, compression presets, page ranges, and OCR languages per task.</p>
+      </article>
+
+      <article class="bento-card">
+        <div class="bento-ico teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
+        <h3 data-en="Native Arabic RTL &amp; OCR" data-ar="دعم عربي أصيل RTL">Native Arabic RTL &amp; OCR</h3>
+        <p data-en="Designed from the ground up for right-to-left typography, UTF-8 Arabic CSV exports, and Arabic + English OCR." data-ar="مصمم بالكامل للاتجاه من اليمين لليسار مع تصدير CSV متوافق مع العربية والتعرف الضوئي على النصوص.">Designed from the ground up for right-to-left typography, UTF-8 Arabic CSV exports, and Arabic + English OCR.</p>
+      </article>
+
+      <article class="bento-card wide">
+        <div class="bento-ico cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
+        <h3 data-en="Clean REST API for teams" data-ar="واجهة برمجية REST API للشركات">Clean REST API for teams</h3>
+        <p data-en="Automate conversions from your backend or internal workflows using a single multipart POST /api/convert endpoint." data-ar="أتمت تحويل الملفات من أنظمتك الداخلية وتطبيقاتك عبر نقطة نهاية واحدة واضحة POST /api/convert.">Automate conversions from your backend or internal workflows using a single multipart POST /api/convert endpoint.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section-block" id="how-it-works">
+  <div class="wrap">
+    <div class="section-intro">
+      <div class="section-kicker" data-en="Three simple steps" data-ar="ثلاث خطوات بسيطة">Three simple steps</div>
+      <h2 data-en="How PDFGO File Studio works" data-ar="كيف تعمل منصة PDFGO">How PDFGO File Studio works</h2>
+    </div>
+    <div class="steps-grid">
+      <div class="step-card">
+        <span class="step-num">01</span>
+        <h3 data-en="Choose tool" data-ar="اختر الأداة">Choose tool</h3>
+        <p data-en="Search or filter across 42+ specialized PDF, Office, and image converters. Your workspace updates instantly." data-ar="ابحث أو صفِّ بين أكثر من 42 أداة متخصصة لملفات PDF والمستندات والصور مع تحديث فوري للوحة التحويل.">Search or filter across 42+ specialized PDF, Office, and image converters. Your workspace updates instantly.</p>
+      </div>
+      <div class="step-card">
+        <span class="step-num">02</span>
+        <h3 data-en="Add files" data-ar="أضف ملفاتك">Add files</h3>
+        <p data-en="Drag and drop up to 100 MB per file with automatic format verification and optional DPI, quality, or page range settings." data-ar="اسحب وأفلت الملفات حتى 100 ميغابايت لكل ملف مع تحقق تلقائي من الصيغة وخيارات ضبط مخصصة.">Drag and drop up to 100 MB per file with automatic format verification and optional DPI, quality, or page range settings.</p>
+      </div>
+      <div class="step-card">
+        <span class="step-num">03</span>
+        <h3 data-en="Download result" data-ar="حمّل النتيجة">Download result</h3>
+        <p data-en="Get your converted document or ZIP bundle immediately, with your recent conversion history saved locally in your browser." data-ar="احصل على الملف المحول أو حزمة ZIP مباشرة، مع حفظ سجل التحويلات الأخيرة محليًا في متصفحك.">Get your converted document or ZIP bundle immediately, with your recent conversion history saved locally in your browser.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-block" id="pricing">
+  <div class="wrap">
+    <div class="section-intro">
+      <div class="section-kicker" data-en="Membership plans" data-ar="خطط العضوية">Membership plans</div>
+      <h2 data-en="Choose Standard or upgrade to Premium" data-ar="اختر العضوية العادية مجانًا أو المميزة للمحترفين">Choose Standard or upgrade to Premium</h2>
+      <p data-en="Start free with a Standard account, or unlock 100 MB uploads, 30-file batches, unlimited runs, and OCR with Premium." data-ar="ابدأ مجانًا مع العضوية العادية، أو افتح حد 100 ميغابايت، دفعات حتى 30 ملفًا، تحويلات غير محدودة، وأدوات OCR مع المميزة.">Start free with a Standard account, or unlock 100 MB uploads, 30-file batches, unlimited runs, and OCR with Premium.</p>
+    </div>
+    <div class="pricing-grid">
+      <div class="plan-card">
+        <div>
+          <div class="plan-kicker" data-en="Free membership" data-ar="العضوية العادية">Free membership</div>
+          <h3 data-en="Standard" data-ar="العادية (Standard)">Standard</h3>
+          <div class="plan-price">$0 <span data-en="/ forever" data-ar="/ مجانًا">/ forever</span></div>
+          <p class="plan-summary" data-en="Everything needed for everyday PDF, Office, and image conversions with cloud history sync." data-ar="كل ما تحتاجه لتحويلاتك اليومية مع حفظ سجل التحويلات في حسابك.">Everything needed for everyday PDF, Office, and image conversions with cloud history sync.</p>
+          <ul class="plan-specs">
+            <li><span data-en="Max file size" data-ar="الحد الأقصى للملف">Max file size</span><b>25 MB</b></li>
+            <li><span data-en="Batch upload limit" data-ar="حد الدفعة الواحدة">Batch upload limit</span><b data-en="Up to 5 files" data-ar="حتى 5 ملفات">Up to 5 files</b></li>
+            <li><span data-en="Daily conversions" data-ar="التحويلات اليومية">Daily conversions</span><b data-en="20 per day" data-ar="20 يوميًا">20 per day</b></li>
+            <li><span data-en="Tools included" data-ar="الأدوات المتاحة">Tools included</span><b data-en="39 core tools" data-ar="39 أداة أساسية">39 core tools</b></li>
+          </ul>
+        </div>
+        <button class="plan-cta" id="plan-btn-standard" type="button" data-en="Create free account" data-ar="إنشاء حساب مجاني">Create free account</button>
+      </div>
+
+      <div class="plan-card pro">
+        <div>
+          <div class="plan-kicker" data-en="Paid membership" data-ar="العضوية المميزة المدفوعة">Paid membership</div>
+          <h3 data-en="Premium Pro" data-ar="المميزة (Premium)">Premium Pro</h3>
+          <div class="plan-price">$9 <span data-en="/ month · or $79/year" data-ar="/ شهر · أو 79$ سنويًا">/ month · or $79/year</span></div>
+          <p class="plan-summary" data-en="Built for heavy workloads, large scans, Arabic &amp; English OCR, archival PDF/A, and full batch merges." data-ar="مصممة للأعمال المكثفة، الملفات الكبيرة، التعرف الضوئي OCR، أرشفة PDF/A، والدمج الكامل.">Built for heavy workloads, large scans, Arabic &amp; English OCR, archival PDF/A, and full batch merges.</p>
+          <ul class="plan-specs">
+            <li><span data-en="Max file size" data-ar="الحد الأقصى للملف">Max file size</span><b>100 MB</b></li>
+            <li><span data-en="Batch upload limit" data-ar="حد الدفعة الواحدة">Batch upload limit</span><b data-en="Up to 30 files" data-ar="حتى 30 ملفًا">Up to 30 files</b></li>
+            <li><span data-en="Daily conversions" data-ar="التحويلات اليومية">Daily conversions</span><b data-en="Unlimited" data-ar="غير محدودة">Unlimited</b></li>
+            <li><span data-en="Tools included" data-ar="الأدوات المتاحة">Tools included</span><b data-en="All 42+ + OCR &amp; PDF/A" data-ar="جميع الأدوات + OCR و PDF/A">All 42+ + OCR &amp; PDF/A</b></li>
+          </ul>
+        </div>
+        <button class="plan-cta" id="plan-btn-premium" type="button" data-en="Upgrade to Premium" data-ar="اشترك في العضوية المميزة">Upgrade to Premium</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-block" id="faq">
+  <div class="wrap">
+    <div class="section-intro">
+      <div class="section-kicker" data-en="Answers" data-ar="الأسئلة الشائعة">Answers</div>
+      <h2 data-en="Frequently asked questions" data-ar="إجابات واضحة حول المنصة">Frequently asked questions</h2>
+    </div>
+    <div class="faq-list">
+      <details class="faq-item">
+        <summary data-en="How are my uploaded files handled?" data-ar="كيف يتم التعامل مع خصوصية ملفاتي؟">How are my uploaded files handled?</summary>
+        <p data-en="Files are staged temporarily in memory only for the active conversion request and returned directly to your browser. Nothing is published or stored in a shared library." data-ar="تُعالج الملفات في الذاكرة مؤقتًا لتنفيذ طلب التحويل فقط ثم تُعاد النتيجة إلى متصفحك مباشرة دون نشر أو أرشفة.">Files are staged temporarily in memory only for the active conversion request and returned directly to your browser. Nothing is published or stored in a shared library.</p>
+      </details>
+      <details class="faq-item">
+        <summary data-en="What are the file size and batch limits?" data-ar="ما هي حدود حجم الملفات وعددها؟">What are the file size and batch limits?</summary>
+        <p data-en="Each uploaded file supports up to 100 MB, and batch tools such as Merge PDFs and Images to PDF accept up to 30 files per conversion." data-ar="يصل الحد الأقصى لكل ملف إلى 100 ميغابايت، وتقبل أدوات الدفعات مثل دمج PDF وتحويل الصور حتى 30 ملفًا في العملية الواحدة.">Each uploaded file supports up to 100 MB, and batch tools such as Merge PDFs and Images to PDF accept up to 30 files per conversion.</p>
+      </details>
+      <details class="faq-item">
+        <summary data-en="Which document and image formats are supported?" data-ar="ما هي الصيغ المدعومة في المنصة؟">Which document and image formats are supported?</summary>
+        <p data-en="PDF, DOCX/DOC, XLSX/XLS, PPTX/PPT, ODT, RTF, EPUB, HTML, Markdown, TXT, CSV, plus JPG, PNG, WEBP, HEIC/HEIF, TIFF, BMP, GIF, and SVG." data-ar="ملفات PDF و Word و Excel و PowerPoint و ODT و RTF و EPUB و HTML و Markdown و TXT و CSV بالإضافة إلى صور JPG و PNG و WEBP و HEIC و SVG.">PDF, DOCX/DOC, XLSX/XLS, PPTX/PPT, ODT, RTF, EPUB, HTML, Markdown, TXT, CSV, plus JPG, PNG, WEBP, HEIC/HEIF, TIFF, BMP, GIF, and SVG.</p>
+      </details>
+      <details class="faq-item">
+        <summary data-en="Can I integrate PDFGO into my own app or workflow?" data-ar="هل يمكن ربط PDFGO مع أنظمتنا عبر API؟">Can I integrate PDFGO into my own app or workflow?</summary>
+        <p data-en="Yes. Check the API documentation page for GET /api/tools and multipart POST /api/convert schemas ready for programmatic integration." data-ar="نعم، يمكنك الاطلاع على صفحة توثيق API لاستخدام نقطتي GET /api/tools و POST /api/convert مباشرة في أنظمتك.">Yes. Check the API documentation page for GET /api/tools and multipart POST /api/convert schemas ready for programmatic integration.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M12.5 12.5L15 15l-2.5 2.5"/></svg>
+          </span>
+          <span>PDFGO File Studio</span>
+        </a>
+        <p data-en="Fast, private document and image conversions in one clean workspace." data-ar="منصة احترافية لتحويل المستندات والصور بسرعة وخصوصية كاملة.">Fast, private document and image conversions in one clean workspace.</p>
+      </div>
+      <div class="footer-col">
+        <h4 data-en="Workspace" data-ar="مساحة العمل">Workspace</h4>
+        <ul>
+          <li><a href="#explorer" data-en="All 42+ tools" data-ar="جميع الأدوات">All 42+ tools</a></li>
+          <li><a href="#features" data-en="Features" data-ar="المميزات">Features</a></li>
+          <li><a href="#how-it-works" data-en="How it works" data-ar="كيف يعمل">How it works</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4 data-en="Developers &amp; Popular" data-ar="المطورون والأكثر استخدامًا">Developers &amp; Popular</h4>
+        <ul>
+          <li><a href="/docs" data-en="REST API Documentation" data-ar="توثيق REST API">REST API Documentation</a></li>
+          <li><a href="/tools/pdf-compress/" data-en="Compress PDF" data-ar="ضغط PDF">Compress PDF</a></li>
+          <li><a href="/tools/pdf-merge/" data-en="Merge PDFs" data-ar="دمج PDF">Merge PDFs</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 PDFGO File Studio</span>
+      <span data-en="Files are processed per request and are not stored as a public archive." data-ar="تتم معالجة الملفات لكل طلب فقط ولا تُحفظ في أرشيف عام.">Files are processed per request and are not stored as a public archive.</span>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script src="/studio.js"></script>
+<script type="module" src="/auth.js"></script>
 <script>
-const $=s=>document.querySelector(s);let catalog=[],selected=null,chosenFiles=[],category='all',lang='en',resultUrl=null;
-const groups=[['all','All tools','كل الأدوات'],['pdf_tools','PDF tools','أدوات PDF'],['to_pdf','To PDF','إلى PDF'],['from_pdf','From PDF','من PDF'],['images','Images','الصور']];
-const icons={'pdf':'📕','image':'🖼️','word':'📝','excel':'📊','powerpoint':'📽️','compress':'⚡','merge':'🧩','split':'✂️','extract':'📤','ocr':'🔎','txt':'📄','html':'🌐','csv':'📑'};
-function icon(t){let s=t.slug;for(let k in icons)if(s.includes(k))return icons[k];return '📁'}
-function tname(t){return lang==='ar'?t.ar:t.title}function tdesc(t){return lang==='ar'?(t.ar_subtitle||t.subtitle):t.subtitle}
-function renderCats(){ $('#categories').innerHTML=groups.map(g=>`<button class="cat ${category===g[0]?'active':''}" data-cat="${g[0]}">${lang==='ar'?g[2]:g[1]}</button>`).join('');document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{category=b.dataset.cat;renderCats();renderTools()})}
-function renderTools(){let q=$('#search').value.toLowerCase();let list=catalog.filter(t=>(category==='all'||t.group===category)&&(`${t.title} ${t.ar} ${t.slug} ${t.subtitle}`).toLowerCase().includes(q));$('#shown').textContent=lang==='ar'?`${list.length} أداة`:`${list.length} tools`;
- $('#tools').innerHTML=list.map(t=>`<button class="tool ${selected?.slug===t.slug?'selected':''}" data-slug="${t.slug}"><div class="ico">${icon(t)}</div><b>${tname(t)}</b><small>${tdesc(t)||t.slug}</small></button>`).join('')||'<div class="empty">No matching tools</div>';
- document.querySelectorAll('[data-slug]').forEach(b=>b.onclick=()=>{location.href='/tools/'+b.dataset.slug+'/'})}
-function selectTool(t){location.href='/tools/'+t.slug+'/';}
-function setStatus(msg,state){const el=$('#status');el.className=state?'status '+state:'status';el.textContent=msg}
-function updateFiles(files){if(!selected)return;chosenFiles=Array.from(files);$('#filelist').innerHTML=chosenFiles.map(f=>`<div class="fileitem"><span>✓ ${f.name}</span><span class="filesize">${(f.size/1024/1024).toFixed(2)} MB</span></div>`).join('');$('#convert').disabled=!chosenFiles.length||chosenFiles.some(f=>f.size>100*1024*1024);if(chosenFiles.some(f=>f.size>100*1024*1024))setStatus(lang==='ar'?'أحد الملفات يتجاوز حد 100 ميغابايت.':'A file exceeds the 100 MB limit.','error');else setStatus('','')}
-$('#drop').onclick=()=>$('#files').click();$('#files').onchange=e=>updateFiles(e.target.files);$('#drop').ondragover=e=>{e.preventDefault();$('#drop').classList.add('over')};$('#drop').ondragleave=()=>$('#drop').classList.remove('over');$('#drop').ondrop=e=>{e.preventDefault();$('#drop').classList.remove('over');updateFiles(e.dataTransfer.files)};
-$('#search').oninput=renderTools;
-$('#convert').onclick=async()=>{if(!selected||!chosenFiles.length)return;let fd=new FormData();fd.append('slug',selected.slug);chosenFiles.forEach(f=>fd.append('files',f));fd.append('ranges',$('#ranges')?.value||'');fd.append('compression',$('#compression')?.value||'medium');fd.append('quality',$('#quality')?.value||90);fd.append('dpi',$('#dpi')?.value||150);fd.append('ocr_lang',$('#ocr_lang')?.value||'ara+eng');$('#convert').disabled=true;setStatus(lang==='ar'?'جارٍ معالجة الملفات...':'Processing your files…','loading');$('#result').style.display='none';
- try{let r=await fetch('/api/convert',{method:'POST',body:fd});if(!r.ok){let e=await r.json();throw new Error(e.detail||'Conversion failed')}let blob=await r.blob();if(resultUrl)URL.revokeObjectURL(resultUrl);resultUrl=URL.createObjectURL(blob);let disp=r.headers.get('content-disposition')||'';let fname=decodeURIComponent((disp.match(/filename\*=UTF-8''([^;]+)/i)||[])[1]||(disp.match(/filename="?([^";]+)/i)||[])[1]||'pdfgo_result');$('#result-meta').textContent=`${fname} · ${(blob.size/1024).toFixed(1)} KB`;$('#download').href=resultUrl;$('#download').download=fname;$('#download').textContent=(lang==='ar'?'تحميل الملف':'Download file')+' ↓';$('#result').style.display='block';setStatus(lang==='ar'?'اكتمل التحويل بنجاح':'Conversion completed successfully','success');saveHistory(fname);}
- catch(e){setStatus(e.message,'error');toast(e.message)}finally{$('#convert').disabled=!chosenFiles.length}}
-function saveHistory(name){let h=JSON.parse(localStorage.getItem('pdfgo_history')||'[]');h.unshift({tool:tname(selected),file:name,date:new Date().toLocaleString()});localStorage.setItem('pdfgo_history',JSON.stringify(h.slice(0,8)));renderHistory()}
-function renderHistory(){let h=JSON.parse(localStorage.getItem('pdfgo_history')||'[]');$('#historylist').className=h.length?'':'empty';$('#historylist').innerHTML=h.length?h.map(x=>`<div class="historyitem"><b>${x.tool}</b><br>${x.file}<span class="historydate">${x.date}</span></div>`).join(''):(lang==='ar'?'لا توجد تحويلات بعد':'No conversions yet')}
-function toast(s){$('#toast').textContent=s;$('#toast').style.display='block';setTimeout(()=>$('#toast').style.display='none',3000)}
-function setLang(l){lang=l;localStorage.setItem('pdfgo_lang',l);document.body.classList.toggle('ar',l==='ar');document.documentElement.lang=l;$('#lang').textContent=l==='ar'?'English':'العربية';document.querySelectorAll('[data-en]').forEach(el=>{el.innerHTML=el.dataset[l]});$('#search').placeholder=l==='ar'?'ابحث عن أداة...':'Search tools...';renderCats();renderTools();if(selected){$('#chosen').textContent=tname(selected);$('#description').textContent=tdesc(selected)}renderHistory()}
-$('#lang').onclick=()=>setLang(lang==='en'?'ar':'en');
-(async()=>{try{let r=await fetch('/api/tools');catalog=await r.json();$('#toolcount').textContent=catalog.length+'+';const saved=localStorage.getItem('pdfgo_lang');if(saved==='ar')setLang('ar');else{renderCats();renderTools();renderHistory()}}catch(e){toast('Could not load tools')}})();
-</script><script data-cfasync="false" src="https://bauval.org/14/1fa0105e94f9d11d0b379d1d2cc63a6c"></script></body></html>
+(function () {
+  const S = window.PDFGO_STUDIO;
+  const $ = (sel) => document.querySelector(sel);
+
+  let catalog = [];
+  let selected = null;
+  let chosenFiles = [];
+  let category = 'all';
+  let lang = localStorage.getItem('pdfgo_lang') || 'en';
+  let resultUrl = null;
+  let activeStageSlug = 'word-to-pdf';
+
+  const GROUPS = [
+    ['all', 'All tools', 'كل الأدوات'],
+    ['pdf_tools', 'PDF Tools', 'أدوات PDF'],
+    ['to_pdf', 'To PDF', 'إلى PDF'],
+    ['from_pdf', 'From PDF', 'من PDF'],
+    ['images', 'Images', 'الصور']
+  ];
+
+  const STAGE_PRESETS = {
+    'word-to-pdf': {
+      inExt: 'DOCX',
+      inName: 'Q4_Financial_Report.docx',
+      inMetaEn: '2.4 MB · Layout preserved',
+      inMetaAr: '2.4 ميغابايت · تنسيق محفوظ',
+      outExt: 'PDF',
+      outName: 'Q4_Financial_Report.pdf',
+      outMetaEn: '1.1 MB · Ready to share',
+      outMetaAr: '1.1 ميغابايت · جاهز للمشاركة',
+      specEn: 'Preset: Print-ready PDF · Zero watermarks',
+      specAr: 'الإعداد: PDF جاهز للطباعة · بدون علامات مائية'
+    },
+    'images-to-pdf': {
+      inExt: 'JPG / PNG',
+      inName: '12_Scanned_Receipts',
+      inMetaEn: '8.6 MB · Batch of 12',
+      inMetaAr: '8.6 ميغابايت · دفعة من 12 صورة',
+      outExt: 'PDF',
+      outName: 'Scanned_Receipts.pdf',
+      outMetaEn: '3.2 MB · 150 DPI A4',
+      outMetaAr: '3.2 ميغابايت · دقة 150 DPI',
+      specEn: 'Preset: 150 DPI · Multi-page batch bundle',
+      specAr: 'الإعداد: دقة 150 DPI · تجميع متعدد الصفحات'
+    },
+    'pdf-compress': {
+      inExt: 'PDF',
+      inName: 'Architecture_Deck.pdf',
+      inMetaEn: '18.4 MB · High-res images',
+      inMetaAr: '18.4 ميغابايت · صور عالية الدقة',
+      outExt: 'PDF',
+      outName: 'Architecture_Deck_min.pdf',
+      outMetaEn: '4.1 MB · Medium preset',
+      outMetaAr: '4.1 ميغابايت · ضغط متوسط',
+      specEn: 'Preset: Medium compression · Balanced clarity',
+      specAr: 'الإعداد: ضغط متوسط · وضوح متوازن'
+    },
+    'pdf-to-excel': {
+      inExt: 'PDF',
+      inName: 'Monthly_Ledger_2026.pdf',
+      inMetaEn: '1.9 MB · Structured tables',
+      inMetaAr: '1.9 ميغابايت · جداول بيانات',
+      outExt: 'XLSX',
+      outName: 'Monthly_Ledger_2026.xlsx',
+      outMetaEn: '340 KB · Editable cells',
+      outMetaAr: '340 كيلوبايت · خلايا قابلة للتعديل',
+      specEn: 'Preset: Table extraction · Clean spreadsheet',
+      specAr: 'الإعداد: استخراج الجداول · ملف إكسل منظم'
+    }
+  };
+
+  function tname(t) { return lang === 'ar' ? (t.ar || t.title) : t.title; }
+  function tdesc(t) { return lang === 'ar' ? (t.ar_subtitle || t.subtitle) : t.subtitle; }
+  function flowText(t) {
+    const ins = (t.ext || []).slice(0, 3).map((e) => e.toUpperCase()).join(' / ');
+    return `${ins} → ${String(t.out || '').toUpperCase()}`;
+  }
+
+  function renderStage(slug) {
+    activeStageSlug = slug;
+    const p = STAGE_PRESETS[slug] || STAGE_PRESETS['word-to-pdf'];
+    document.querySelectorAll('.stage-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.stage === slug);
+    });
+    $('#stage-in-ext').textContent = p.inExt;
+    $('#stage-in-name').textContent = p.inName;
+    $('#stage-in-meta').textContent = lang === 'ar' ? p.inMetaAr : p.inMetaEn;
+    $('#stage-out-ext').textContent = p.outExt;
+    $('#stage-out-name').textContent = p.outName;
+    $('#stage-out-meta').textContent = lang === 'ar' ? p.outMetaAr : p.outMetaEn;
+    $('#stage-spec').textContent = lang === 'ar' ? p.specAr : p.specEn;
+  }
+
+  document.querySelectorAll('.stage-tab').forEach((btn) => {
+    btn.onclick = () => renderStage(btn.dataset.stage);
+  });
+  $('#stage-try').onclick = () => {
+    const match = catalog.find((t) => t.slug === activeStageSlug);
+    if (match) {
+      selectTool(match, true);
+      $('#explorer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  function setStatus(msg, state, actionCode) {
+    const el = $('#status');
+    el.className = state ? 'status ' + state : 'status';
+    el.textContent = msg;
+    if (state === 'error' && (actionCode === 'AUTH_REQUIRED' || actionCode === 'PREMIUM_REQUIRED')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'status-cta';
+      btn.textContent = actionCode === 'AUTH_REQUIRED'
+        ? (lang === 'ar' ? 'تسجيل الدخول مجانًا' : 'Sign in free')
+        : (lang === 'ar' ? 'الترقية إلى المميزة' : 'Upgrade to Premium');
+      btn.onclick = () => {
+        if (!window.PDFGO_AUTH) return;
+        if (actionCode === 'AUTH_REQUIRED') window.PDFGO_AUTH.openAuthModal('login');
+        else window.PDFGO_AUTH.openUpgradeModal();
+      };
+      el.appendChild(btn);
+    }
+  }
+
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { el.style.display = 'none'; }, 3400);
+  }
+
+  function renderCats() {
+    $('#categories').innerHTML = GROUPS.map((g) => {
+      const active = category === g[0] ? ' active' : '';
+      const label = lang === 'ar' ? g[2] : g[1];
+      return `<button class="cat${active}" type="button" data-cat="${S.esc(g[0])}">${S.esc(label)}</button>`;
+    }).join('');
+    document.querySelectorAll('[data-cat]').forEach((b) => {
+      b.onclick = () => {
+        category = b.dataset.cat;
+        renderCats();
+        renderTools();
+      };
+    });
+  }
+
+  function renderTools() {
+    const q = $('#search').value.trim().toLowerCase();
+    const list = catalog.filter((t) => {
+      const catOk = category === 'all' || t.group === category;
+      if (!catOk) return false;
+      if (!q) return true;
+      const hay = `${t.title} ${t.ar} ${t.slug} ${t.subtitle} ${t.ar_subtitle || ''} ${(t.ext || []).join(' ')} ${t.out}`.toLowerCase();
+      return hay.includes(q);
+    });
+    $('#shown').textContent = lang === 'ar' ? `${list.length} أداة` : `${list.length} tools`;
+    if (!list.length) {
+      $('#tools').innerHTML = `<div class="empty" style="grid-column:1/-1">${lang === 'ar' ? 'لا توجد أدوات مطابقة لبحثك' : 'No matching tools found'}</div>`;
+      return;
+    }
+    $('#tools').innerHTML = list.map((t) => {
+      const isSel = selected && selected.slug === t.slug ? ' selected' : '';
+      const ico = S.iconSvg(t.slug, t.group);
+      const cls = S.iconAccentClass(t.slug, t.group);
+      const isPro = S.PRO_TOOLS.has(t.slug);
+      return `<button class="tool${isSel}" type="button" data-slug="${S.esc(t.slug)}">
+        <div>
+          <div class="tool-top">
+            <div class="ico ${cls}">${ico}</div>
+            ${isPro ? `<span class="tool-pro-note">Pro</span>` : ''}
+          </div>
+          <span class="tool-title">${S.esc(tname(t))}</span>
+          <p class="tool-desc">${S.esc(tdesc(t))}</p>
+        </div>
+        <div class="tool-formats">${S.esc(flowText(t))}</div>
+      </button>`;
+    }).join('');
+
+    document.querySelectorAll('[data-slug]').forEach((btn) => {
+      btn.onclick = () => {
+        const tool = catalog.find((item) => item.slug === btn.dataset.slug);
+        if (tool) selectTool(tool, true);
+      };
+    });
+  }
+
+  function updateDropzonePrompt() {
+    const policy = S.getActivePolicy();
+    if (!selected) {
+      $('#drop').classList.add('disabled');
+      $('#drop-title').textContent = lang === 'ar' ? 'اختر أداة أولاً' : 'Select a tool first';
+      $('#drop-sub').textContent = lang === 'ar'
+        ? `يدعم السحب والإفلات · حتى ${policy.maxFileMb} ميغابايت`
+        : `Supports drag & drop · max ${policy.maxFileMb} MB per file`;
+      return;
+    }
+    $('#drop').classList.remove('disabled');
+    const multiple = Boolean(selected.multiple) || (selected.min || 1) > 1;
+    const exts = (selected.ext || []).map((e) => e.toUpperCase()).join(', ');
+    $('#drop-title').textContent = lang === 'ar'
+      ? (multiple ? 'اسحب الملفات أو اضغط للاختيار' : 'اسحب الملف أو اضغط للاختيار')
+      : (multiple ? 'Drop files here or click to browse' : 'Drop a file here or click to browse');
+    $('#drop-sub').textContent = lang === 'ar'
+      ? `${exts}${selected.min > 1 ? ` · يتطلب ${selected.min}+ ملفات` : ''} · حتى ${policy.maxFileMb} ميغابايت`
+      : `${exts}${selected.min > 1 ? ` · min ${selected.min} files` : ''} · max ${policy.maxFileMb} MB each`;
+  }
+
+  function selectTool(tool, focusPanel) {
+    selected = tool;
+    $('#selected-box').classList.add('has-tool');
+    $('#chosen').textContent = tname(tool);
+    $('#chosen-flow').textContent = flowText(tool);
+    $('#description').textContent = tdesc(tool);
+    const ded = $('#dedicated-link');
+    ded.href = '/tools/' + tool.slug + '/';
+    ded.style.display = 'inline';
+
+    const input = $('#files');
+    const multiple = Boolean(tool.multiple) || (tool.min || 1) > 1;
+    input.multiple = multiple;
+    input.accept = (tool.ext || []).map((e) => '.' + e).join(',');
+
+    $('#options').innerHTML = S.renderOptionsHtml(tool.slug, lang);
+    $('#result').style.display = 'none';
+    updateDropzonePrompt();
+    renderTools();
+    refreshFilesUi();
+
+    if (focusPanel && window.innerWidth < 1024) {
+      $('#conversion-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  function refreshFilesUi() {
+    const listEl = $('#filelist');
+    listEl.innerHTML = chosenFiles.map((f, idx) => `
+      <div class="fileitem">
+        <div class="fileinfo">
+          <span class="filename" title="${S.esc(f.name)}">${S.esc(f.name)}</span>
+          <span class="filesize">${S.esc(S.formatBytes(f.size))}</span>
+        </div>
+        <button class="fileremove" type="button" data-remove="${idx}" aria-label="${lang === 'ar' ? 'إزالة الملف' : 'Remove file'}">×</button>
+      </div>`).join('');
+
+    listEl.querySelectorAll('[data-remove]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.remove);
+        chosenFiles.splice(idx, 1);
+        $('#files').value = '';
+        refreshFilesUi();
+      };
+    });
+
+    const check = S.validateFilesForTool(selected, chosenFiles, lang);
+    $('#convert').disabled = !check.ok;
+    if (check.error) {
+      setStatus(check.error, 'error', check.code);
+    } else {
+      setStatus('', '');
+    }
+  }
+
+  function addFiles(incoming) {
+    if (!selected) {
+      toast(lang === 'ar' ? 'اختر أداة من المستكشف أولاً' : 'Select a tool from the explorer first');
+      return;
+    }
+    const arr = Array.from(incoming || []);
+    if (!arr.length) return;
+    const multiple = Boolean(selected.multiple) || (selected.min || 1) > 1;
+    if (multiple) {
+      chosenFiles = chosenFiles.concat(arr);
+    } else {
+      chosenFiles = [arr[0]];
+    }
+    refreshFilesUi();
+  }
+
+  const dropEl = $('#drop');
+  dropEl.onclick = () => {
+    if (!selected) {
+      toast(lang === 'ar' ? 'اختر أداة أولاً' : 'Please select a tool first');
+      return;
+    }
+    $('#files').click();
+  };
+  dropEl.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      dropEl.click();
+    }
+  };
+  $('#files').onchange = (e) => {
+    addFiles(e.target.files);
+    e.target.value = '';
+  };
+  dropEl.ondragover = (e) => {
+    e.preventDefault();
+    if (selected) dropEl.classList.add('over');
+  };
+  dropEl.ondragleave = () => dropEl.classList.remove('over');
+  dropEl.ondrop = (e) => {
+    e.preventDefault();
+    dropEl.classList.remove('over');
+    addFiles(e.dataTransfer.files);
+  };
+
+  $('#search').oninput = renderTools;
+
+  $('#convert').onclick = async () => {
+    const check = S.validateFilesForTool(selected, chosenFiles, lang);
+    if (!check.ok) {
+      if (check.error) setStatus(check.error, 'error', check.code);
+      return;
+    }
+    const fd = new FormData();
+    fd.append('slug', selected.slug);
+    chosenFiles.forEach((f) => fd.append('files', f));
+    ['ranges', 'compression', 'quality', 'dpi', 'ocr_lang'].forEach((k) => {
+      const el = document.getElementById(k);
+      if (el) fd.append(k, el.value);
+    });
+
+    $('#convert').disabled = true;
+    $('#progress').classList.add('active');
+    setStatus(lang === 'ar' ? 'جارٍ معالجة الملفات...' : 'Processing your files…', 'loading');
+    $('#result').style.display = 'none';
+
+    try {
+      const headers = window.PDFGO_AUTH ? await window.PDFGO_AUTH.getAuthHeaders() : {};
+      const r = await fetch('/api/convert', { method: 'POST', headers, body: fd });
+      if (!r.ok) {
+        const errBody = await r.json().catch(() => ({}));
+        const err = new Error(errBody.detail || (lang === 'ar' ? 'فشل التحويل' : 'Conversion failed'));
+        err.code = errBody.code;
+        throw err;
+      }
+      const blob = await r.blob();
+      if (resultUrl) URL.revokeObjectURL(resultUrl);
+      resultUrl = URL.createObjectURL(blob);
+      const disp = r.headers.get('content-disposition') || '';
+      const fname = decodeURIComponent(
+        (disp.match(/filename\*=UTF-8''([^;]+)/i) || [])[1] ||
+        (disp.match(/filename="?([^";]+)/i) || [])[1] || 'pdfgo_result'
+      );
+      $('#result-meta').textContent = `${fname} · ${S.formatBytes(blob.size)}`;
+      $('#download').href = resultUrl;
+      $('#download').download = fname;
+      $('#download').textContent = (lang === 'ar' ? 'تحميل الملف' : 'Download file') + ' ↓';
+      $('#result').style.display = 'block';
+      setStatus(lang === 'ar' ? 'اكتمل التحويل بنجاح' : 'Conversion completed successfully', 'success');
+      saveHistory(fname, blob.size);
+    } catch (err) {
+      setStatus(err.message, 'error', err.code);
+      toast(err.message);
+    } finally {
+      $('#progress').classList.remove('active');
+      const recheck = S.validateFilesForTool(selected, chosenFiles, lang);
+      $('#convert').disabled = !recheck.ok;
+    }
+  };
+
+  function saveHistory(name, sizeBytes) {
+    const authState = window.PDFGO_AUTH?.getState();
+    if (authState?.user && window.PDFGO_AUTH?.recordConversion) {
+      window.PDFGO_AUTH.recordConversion(selected.slug, tname(selected), name, sizeBytes).catch(() => {});
+      return;
+    }
+    const h = JSON.parse(localStorage.getItem('pdfgo_history') || '[]');
+    h.unshift({ tool: tname(selected), file: name, date: new Date().toLocaleString() });
+    localStorage.setItem('pdfgo_history', JSON.stringify(h.slice(0, 8)));
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const authState = window.PDFGO_AUTH?.getState();
+    let h = [];
+    if (authState?.user) {
+      h = (authState.cloudHistory || []).map((x) => ({
+        tool: x.toolName || x.toolSlug,
+        file: x.fileName,
+        date: x.createdAt?.toDate ? x.createdAt.toDate().toLocaleString() : '',
+      }));
+    } else {
+      h = JSON.parse(localStorage.getItem('pdfgo_history') || '[]');
+    }
+    $('#clear-history').style.display = h.length ? 'inline' : 'none';
+    $('#historylist').className = h.length ? '' : 'empty';
+    $('#historylist').innerHTML = h.length
+      ? h.map((x) => `<div class="historyitem"><b>${S.esc(x.tool)}</b><br>${S.esc(x.file)}${x.date ? `<span class="historydate">${S.esc(x.date)}</span>` : ''}</div>`).join('')
+      : (lang === 'ar' ? 'لا توجد تحويلات بعد' : 'No conversions yet');
+  }
+
+  $('#clear-history').onclick = () => {
+    const authState = window.PDFGO_AUTH?.getState();
+    if (authState?.user && window.PDFGO_AUTH?.clearCloudHistory) {
+      window.PDFGO_AUTH.clearCloudHistory();
+      return;
+    }
+    localStorage.removeItem('pdfgo_history');
+    renderHistory();
+  };
+
+  function setLang(l) {
+    lang = l;
+    localStorage.setItem('pdfgo_lang', l);
+    document.body.classList.toggle('ar', l === 'ar');
+    document.documentElement.lang = l;
+    document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+    $('#lang').textContent = l === 'ar' ? 'English' : 'العربية';
+    document.querySelectorAll('[data-en]').forEach((el) => {
+      el.innerHTML = el.dataset[l];
+    });
+    $('#search').placeholder = l === 'ar'
+      ? 'ابحث في 42+ أداة (مثل Word، ضغط، OCR، HEIC)...'
+      : 'Search 42+ tools (e.g. Word, compress, OCR, HEIC)...';
+    renderStage(activeStageSlug);
+    renderCats();
+    renderTools();
+    if (window.PDFGO_AUTH) window.PDFGO_AUTH.setLang(l);
+    if (selected) {
+      $('#chosen').textContent = tname(selected);
+      $('#description').textContent = tdesc(selected);
+      $('#options').innerHTML = S.renderOptionsHtml(selected.slug, lang);
+      updateDropzonePrompt();
+      refreshFilesUi();
+    } else {
+      updateDropzonePrompt();
+    }
+    renderHistory();
+  }
+
+  $('#lang').onclick = () => setLang(lang === 'en' ? 'ar' : 'en');
+
+  if (window.PDFGO_AUTH) {
+    window.PDFGO_AUTH.onChange(() => {
+      updateDropzonePrompt();
+      if (selected) refreshFilesUi();
+      renderHistory();
+    });
+  }
+
+  (async () => {
+    try {
+      const r = await fetch('/api/tools');
+      catalog = await r.json();
+      $('#toolcount').textContent = catalog.length + '+';
+
+      const hash = window.location.hash || '';
+      if (hash.startsWith('#group-')) {
+        const grp = hash.replace('#group-', '');
+        if (GROUPS.some((g) => g[0] === grp)) category = grp;
+      }
+
+      if (lang === 'ar') {
+        setLang('ar');
+      } else {
+        renderStage(activeStageSlug);
+        renderCats();
+        renderTools();
+        updateDropzonePrompt();
+        renderHistory();
+      }
+
+      if (hash.startsWith('#tool-')) {
+        const slug = hash.replace('#tool-', '');
+        const target = catalog.find((t) => t.slug === slug);
+        if (target) selectTool(target, false);
+      } else if (catalog.length) {
+        selectTool(catalog[0], false);
+      }
+    } catch {
+      toast(lang === 'ar' ? 'تعذر تحميل قائمة الأدوات' : 'Could not load tools');
+    }
+  })();
+})();
+</script>
+</body>
+</html>

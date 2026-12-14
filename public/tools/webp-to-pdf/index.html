@@ -1,110 +1,197 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffffff">
-<title>WEBP → PDF — PDFGO</title>
-<meta name="description" content="Convert WEBP images into PDF pages">
-<meta property="og:title" content="WEBP → PDF — PDFGO">
-<meta property="og:description" content="Convert WEBP images into PDF pages">
+<meta name="theme-color" content="#07111F">
+<title>WEBP → PDF — PDFGO File Studio</title>
+<meta name="description" content="Convert WEBP images into PDF pages. Fast, private WEBP to PDF conversion up to 100 MB with zero sign-up in PDFGO File Studio.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PDFGO File Studio">
+<meta property="og:title" content="WEBP → PDF — PDFGO File Studio">
+<meta property="og:description" content="Convert WEBP images into PDF pages. Fast, private WEBP to PDF conversion up to 100 MB with zero sign-up in PDFGO File Studio.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="WEBP → PDF — PDFGO File Studio">
+<meta name="twitter:description" content="Convert WEBP images into PDF pages. Fast, private WEBP to PDF conversion up to 100 MB with zero sign-up in PDFGO File Studio.">
 <link rel="stylesheet" href="/site.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"WEBP → PDF","applicationCategory":"UtilitiesApplication","description":"Convert WEBP images into PDF pages","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"WEBP → PDF — PDFGO File Studio","applicationCategory":"UtilitiesApplication","operatingSystem":"All","description":"Convert WEBP images into PDF pages. Fast, private WEBP to PDF conversion up to 100 MB with zero sign-up in PDFGO File Studio.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <a class="brand" href="/"><span class="logo">P</span><span>PDFGO<small>TOOLS THAT JUST WORK</small></span></a>
-    <div class="topright">
-      <button class="ghost" id="lang">العربية</button>
-      <a class="ghost notlink" href="/docs">API</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M12.5 12.5L15 15l-2.5 2.5"/></svg>
+      </span>
+      <span>PDFGO File Studio</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="/#explorer" data-en="Tools" data-ar="الأدوات">Tools</a>
+      <a href="/#features" data-en="Features" data-ar="المميزات">Features</a>
+      <a href="/#pricing" data-en="Plans" data-ar="الباقات">Plans</a>
+      <a href="/#how-it-works" data-en="How it works" data-ar="كيف يعمل">How it works</a>
+      <a href="/docs" data-en="API" data-ar="واجهة API">API</a>
+    </nav>
+    <div class="header-actions">
+      <button class="lang-btn" id="lang" type="button">العربية</button>
+      <span id="auth-slot"></span>
+      <a class="cta-btn" href="/#explorer" data-en="All tools" data-ar="كل الأدوات">All tools</a>
     </div>
-  </header>
-
-  <nav class="crumbs">
-    <a href="/" data-en="All tools" data-ar="كل الأدوات">All tools</a><span>›</span>
-    <a href="/#group-to_pdf" title="Convert To PDF">Convert To PDF</a><span>›</span>
-    <b>WEBP → PDF</b>
-  </nav>
-
-  <section class="toolhero">
-    <div class="th-text">
-      <div class="eyebrow">📕 Convert To PDF</div>
-      <h1><span class="hl">WEBP → PDF</span><br><em data-en="WEBP → PDF" data-ar="WEBP ← PDF">WEBP → PDF</em></h1>
-      <p data-en="Convert WEBP images into PDF pages" data-ar="تحويل صور WEBP إلى صفحات PDF">Convert WEBP images into PDF pages</p>
-      
-    </div>
-    <div class="th-flow" aria-hidden="true">
-      <div class="flowcol"><span class="chip chipin">WEBP</span></div>
-      <div class="flowarrow">➜</div>
-      <div class="flowcol"><span class="chip chipout">PDF</span></div>
-    </div>
-  </section>
-
-  <div class="ad-slot ad-banner">
-    <script>
-      atOptions = {
-        'key' : 'cfe09eabf941dea904648cabd1077e3e',
-        'format' : 'iframe',
-        'height' : 60,
-        'width' : 468,
-        'params' : {}
-      };
-    </script>
-    <script data-cfasync="false" src="https://bauval.org/22/cfe09eabf941dea904648cabd1077e3e"></script>
   </div>
+</header>
 
-  <section class="workspace">
+<section class="tool-hero-band">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="/" data-en="All tools" data-ar="كل الأدوات">All tools</a>
+      <span aria-hidden="true">›</span>
+      <a href="/#group-to_pdf" data-en="To PDF" data-ar="إلى PDF">To PDF</a>
+      <span aria-hidden="true">›</span>
+      <b data-en="WEBP → PDF" data-ar="WEBP إلى PDF">WEBP → PDF</b>
+    </nav>
+
+    <div class="toolhero">
+      <div>
+        <div class="th-group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span data-en="To PDF" data-ar="إلى PDF">To PDF</span></div>
+        <h1 data-en="WEBP → PDF" data-ar="WEBP إلى PDF">WEBP → PDF</h1>
+        <p data-en="Convert WEBP images into PDF pages" data-ar="تحويل صور WEBP إلى صفحات PDF">Convert WEBP images into PDF pages</p>
+        
+      </div>
+      <div class="th-flow" aria-hidden="true">
+        <div class="flowcol"><span class="chip">WEBP</span></div>
+        <div class="flowarrow">→</div>
+        <div class="flowcol"><span class="chip chipout">PDF</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="workspace-section">
+  <div class="wrap tool-workspace">
     <aside class="panel side">
-      <div class="sidehead"><span class="dot"></span><h3 data-en="1 · Add your files" data-ar="١ · أضف ملفاتك">1 · Add your files</h3></div>
-      <div class="drop" id="drop">
-        <div class="cloud">☁️</div>
-        <b data-en="Drop files here" data-ar="أفلت الملفات هنا">Drop files here</b>
-        <small data-en="or click to browse · up to 100 MB each" data-ar="أو اضغط لاختيار الملفات · حتى 100 ميغابايت">or click to browse · up to 100 MB each</small>
+      <div class="panel-head">
+        <h3 data-en="Upload &amp; Convert" data-ar="الرفع والتحويل">Upload &amp; Convert</h3>
+      </div>
+      <div class="muted" data-en="WEBP → PDF" data-ar="WEBP → PDF">WEBP → PDF</div>
+      <div class="plan-bar" id="active-plan-note"></div>
+
+      <div class="drop" id="drop" tabindex="0" role="button" style="margin-top:16px">
+        <div class="drop-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <b data-en="Drop files here or click to browse" data-ar="أفلت الملفات هنا أو اضغط للاختيار">Drop files here or click to browse</b>
+        <small id="drop-sub" data-en="Accepted: WEBP · max 10 MB" data-ar="الصيغ المقبولة: WEBP · حتى 10 ميغابايت">Accepted: WEBP · max 10 MB</small>
         <input id="files" type="file" hidden multiple accept=".webp">
       </div>
+
       <div class="filelist" id="filelist"></div>
-      <div class="sidehead" style="margin-top:22px"><span class="dot"></span><h3 data-en="2 · Ready" data-ar="٢ · جاهز">2 · Ready</h3></div>
-      <button class="primary" id="convert" disabled data-en="Convert now →" data-ar="ابدأ التحويل ←">Convert now →</button>
-      <div class="status" id="status"></div>
-      <div class="result" id="result"><div class="result-head"><span class="result-icon">✓</span><b data-en="Your file is ready" data-ar="ملفك جاهز للتحميل">Your file is ready</b></div><div class="result-meta" id="result-meta"></div><a id="download" href="#" download>Download file ↓</a></div>
+      <button class="primary" id="convert" type="button" disabled data-en="Convert now →" data-ar="ابدأ التحويل ←">Convert now →</button>
+      <div class="progress-track" id="progress"><div class="progress-bar"></div></div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+
+      <div class="result" id="result">
+        <div class="result-head">
+          <span class="result-icon">✓</span>
+          <b data-en="Your file is ready" data-ar="ملفك جاهز للتحميل">Your file is ready</b>
+        </div>
+        <div class="result-meta" id="result-meta"></div>
+        <a id="download" href="#" download data-en="Download file ↓" data-ar="تحميل الملف ↓">Download file ↓</a>
+      </div>
+
       <div class="history">
-        <h4 data-en="Recent conversions" data-ar="التحويلات الأخيرة">Recent conversions</h4>
+        <div class="history-head">
+          <h4 data-en="Recent conversions" data-ar="التحويلات الأخيرة">Recent conversions</h4>
+          <button class="history-clear" id="clear-history" type="button" style="display:none" data-en="Clear" data-ar="مسح">Clear</button>
+        </div>
         <div id="historylist" class="empty">No conversions yet</div>
       </div>
     </aside>
 
     <main class="panel mainpanel">
-      <div class="sectionhead"><h2 data-en="Tool settings" data-ar="إعدادات الأداة">Tool settings</h2><span class="muted">📕 WEBP → PDF</span></div>
-      <div class="options" id="options"><div class="fieldwrap"><label data-en="Resolution (DPI)" data-ar="الدقة (DPI)">Resolution (DPI)</label><select class="field" id="dpi"><option value="96">96 DPI · Fast</option><option value="150" selected>150 DPI · Balanced</option><option value="200">200 DPI · High</option><option value="300">300 DPI · Print</option></select></div></div>
+      <div class="sectionhead">
+        <h2 data-en="Tool settings &amp; specs" data-ar="إعدادات ومواصفات الأداة">Tool settings &amp; specs</h2>
+        <span class="muted mono">WEBP → PDF</span>
+      </div>
+      <div class="options" id="options"><div class="fieldwrap"><label for="dpi" data-en="Resolution (DPI)" data-ar="الدقة (DPI)">Resolution (DPI)</label><select class="field" id="dpi"><option value="96" data-en="96 DPI · Fast" data-ar="96 DPI · سريع">96 DPI · Fast</option><option value="150" data-en="150 DPI · Balanced" data-ar="150 DPI · متوازن" selected>150 DPI · Balanced</option><option value="200" data-en="200 DPI · High" data-ar="200 DPI · عالية">200 DPI · High</option><option value="300" data-en="300 DPI · Print" data-ar="300 DPI · للطباعة">300 DPI · Print</option></select></div></div>
+
       <div class="specsheet">
-        <div><span data-en="Input formats" data-ar="المدخلات">Input formats</span><b>WEBP</b></div>
-        <div><span data-en="Output" data-ar="المخرجات">Output</span><b>PDF</b></div>
-        <div><span data-en="Files allowed" data-ar="عدد الملفات">Files allowed</span><b data-en="Multiple" data-ar="عدة ملفات">Multiple</b></div>
-        <div><span data-en="Max size" data-ar="الحجم الأقصى">Max size</span><b>100 MB</b></div>
+        <div><span data-en="Input formats" data-ar="صيغ الإدخال">Input formats</span><b class="mono">WEBP</b></div>
+        <div><span data-en="Output" data-ar="المخرج">Output</span><b class="mono">PDF</b></div>
+        <div><span data-en="Files allowed" data-ar="عدد الملفات">Files allowed</span><b data-en="Up to 30 files" data-ar="حتى 30 ملفًا">Up to 30 files</b></div>
+        <div><span data-en="Max size" data-ar="الحد الأقصى">Max size</span><b class="tabular">100 MB</b></div>
       </div>
     </main>
-  </section>
-
-  <section class="related"><h2 data-en="Related tools" data-ar="أدوات مشابهة">Related tools</h2><div class="tools">
-  <a class="tool" href="/tools/images-to-pdf/"><div class="ico">📕</div><b>Images / Scan → PDF</b><small>Combine JPG, PNG, WEBP, HEIC into a multi-page PDF</small></a><a class="tool" href="/tools/word-to-pdf/"><div class="ico">📕</div><b>Word → PDF</b><small>Convert DOC &amp; DOCX documents preserving layout</small></a><a class="tool" href="/tools/excel-to-pdf/"><div class="ico">📕</div><b>Excel → PDF</b><small>Convert XLS &amp; XLSX spreadsheets to printable PDF</small></a><a class="tool" href="/tools/powerpoint-to-pdf/"><div class="ico">📕</div><b>PowerPoint → PDF</b><small>Convert PPT &amp; PPTX slides to PDF</small></a><a class="tool" href="/tools/jpg-to-pdf/"><div class="ico">📕</div><b>JPG → PDF</b><small>Convert one or more JPG photos into PDF</small></a><a class="tool" href="/tools/png-to-pdf/"><div class="ico">📕</div><b>PNG → PDF</b><small>Convert PNG graphics or screenshots to PDF</small></a>
-  </div></section>
-
-  <div class="ad-slot ad-native">
-    <script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/c43bcf6a18abac0aff71de5391cd238a"></script>
-    <div id="container-c43bcf6a18abac0aff71de5391cd238a"></div>
-    <a class="ad-direct" href="https://araplhn.org/4/2be068ff4a5c159842fcb203e26e0fcf" target="_blank" rel="noopener noreferrer sponsored" data-en="Sponsored Partner ↗" data-ar="شريك إعلاني ↗">Sponsored Partner ↗</a>
   </div>
+</section>
 
-  <footer class="foot"><span>© 2026 PDFGO · Made for everyday files</span><span data-en="Files are processed by this server and are not stored as a public library." data-ar="تتم معالجة الملفات على هذا الخادم ولا تُعرض في مكتبة عامة.">Files are processed by this server and are not stored as a public library.</span></footer>
-</div>
+<section class="related">
+  <div class="wrap">
+    <h2 data-en="Related tools" data-ar="أدوات مشابهة">Related tools</h2>
+    <div class="tools">
+      <a class="tool" href="/tools/images-to-pdf/">
+        <div>
+          <div class="tool-top"><div class="ico ico-teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div></div>
+          <span class="tool-title" data-en="Images / Scan → PDF" data-ar="تحويل الصور إلى PDF">Images / Scan → PDF</span>
+          <p class="tool-desc" data-en="Combine JPG, PNG, WEBP, HEIC into a multi-page PDF" data-ar="تحويل صورة أو عدة صور إلى ملف PDF منظم">Combine JPG, PNG, WEBP, HEIC into a multi-page PDF</p>
+        </div>
+        <div class="tool-formats">JPG / JPEG / PNG → PDF</div>
+      </a><a class="tool" href="/tools/word-to-pdf/">
+        <div>
+          <div class="tool-top"><div class="ico ico-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/><path d="M8 9h2"/></svg></div></div>
+          <span class="tool-title" data-en="Word → PDF" data-ar="Word إلى PDF">Word → PDF</span>
+          <p class="tool-desc" data-en="Convert DOC &amp; DOCX documents preserving layout" data-ar="تحويل مستندات وورد DOC و DOCX مع الحفاظ على التنسيق">Convert DOC &amp; DOCX documents preserving layout</p>
+        </div>
+        <div class="tool-formats">DOC / DOCX → PDF</div>
+      </a><a class="tool" href="/tools/excel-to-pdf/">
+        <div>
+          <div class="tool-top"><div class="ico ico-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg></div></div>
+          <span class="tool-title" data-en="Excel → PDF" data-ar="Excel إلى PDF">Excel → PDF</span>
+          <p class="tool-desc" data-en="Convert XLS &amp; XLSX spreadsheets to printable PDF" data-ar="تحويل جداول إكسل XLS و XLSX إلى PDF">Convert XLS &amp; XLSX spreadsheets to printable PDF</p>
+        </div>
+        <div class="tool-formats">XLS / XLSX → PDF</div>
+      </a><a class="tool" href="/tools/powerpoint-to-pdf/">
+        <div>
+          <div class="tool-top"><div class="ico ico-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 11l3-3 2 2 4-4"/></svg></div></div>
+          <span class="tool-title" data-en="PowerPoint → PDF" data-ar="PowerPoint إلى PDF">PowerPoint → PDF</span>
+          <p class="tool-desc" data-en="Convert PPT &amp; PPTX slides to PDF" data-ar="تحويل عروض باوربوينت PPT و PPTX إلى PDF">Convert PPT &amp; PPTX slides to PDF</p>
+        </div>
+        <div class="tool-formats">PPT / PPTX → PDF</div>
+      </a><a class="tool" href="/tools/jpg-to-pdf/">
+        <div>
+          <div class="tool-top"><div class="ico ico-teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div></div>
+          <span class="tool-title" data-en="JPG → PDF" data-ar="JPG إلى PDF">JPG → PDF</span>
+          <p class="tool-desc" data-en="Convert one or more JPG photos into PDF" data-ar="تحويل صور JPG إلى ملف PDF">Convert one or more JPG photos into PDF</p>
+        </div>
+        <div class="tool-formats">JPG / JPEG → PDF</div>
+      </a><a class="tool" href="/tools/png-to-pdf/">
+        <div>
+          <div class="tool-top"><div class="ico ico-teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div></div>
+          <span class="tool-title" data-en="PNG → PDF" data-ar="PNG إلى PDF">PNG → PDF</span>
+          <p class="tool-desc" data-en="Convert PNG graphics or screenshots to PDF" data-ar="تحويل صور PNG ولقطات الشاشة إلى PDF">Convert PNG graphics or screenshots to PDF</p>
+        </div>
+        <div class="tool-formats">PNG → PDF</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-bottom" style="padding-top:0">
+      <span>© 2026 PDFGO File Studio</span>
+      <span data-en="Files are processed per request and are not stored as a public archive." data-ar="تتم معالجة الملفات لكل طلب فقط ولا تُحفظ في أرشيف عام.">Files are processed per request and are not stored as a public archive.</span>
+    </div>
+  </div>
+</footer>
+
 <div class="toast" id="toast"></div>
 
 <script>
 const SLUG="webp-to-pdf";
-const TOOL={"slug":"webp-to-pdf","ar":"WEBP إلى PDF","title":"WEBP → PDF","subtitle":"Convert WEBP images into PDF pages","ar_subtitle":"تحويل صور WEBP إلى صفحات PDF"};
+const TOOL={"slug":"webp-to-pdf","ar":"WEBP إلى PDF","title":"WEBP → PDF","subtitle":"Convert WEBP images into PDF pages","ar_subtitle":"تحويل صور WEBP إلى صفحات PDF","ext":["webp"],"multiple":true,"min":1};
 </script>
+<script src="/studio.js"></script>
+<script type="module" src="/auth.js"></script>
 <script src="/tool.js"></script>
-<script data-cfasync="false" src="https://bauval.org/14/1fa0105e94f9d11d0b379d1d2cc63a6c"></script>
 </body>
 </html>
