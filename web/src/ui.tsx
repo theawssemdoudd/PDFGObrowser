@@ -13,7 +13,7 @@ export function Btn({ v = 'primary', className, ...p }: ButtonHTMLAttributes<HTM
     <button
       {...p}
       className={cx(
-        'inline-flex h-9 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-medium transition active:scale-[.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-40',
+        'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 text-sm font-medium transition active:scale-[.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-40',
         s,
         className
       )}
@@ -26,7 +26,7 @@ export function FileIcon({ ext }: { ext: string }) {
   const I =
     e === 'pdf' || ['doc', 'docx', 'txt', 'rtf', 'md'].includes(e)
       ? FileText
-      : ['jpg', 'jpeg', 'png', 'webp', 'heic', 'svg'].includes(e)
+      : ['jpg', 'jpeg', 'png', 'webp', 'heic', 'svg', 'bmp'].includes(e)
         ? Img
         : ['zip'].includes(e)
           ? FileArchive
@@ -48,15 +48,16 @@ export function FileIcon({ ext }: { ext: string }) {
   );
 }
 
-export function Status({ s }: { s: 'done' | 'error' | 'running' }) {
+export function Status({ s, lang = 'en' }: { s: 'done' | 'error' | 'running'; lang?: 'en' | 'ar' }) {
+  const isAr = lang === 'ar';
   const m = {
-    done: ['Done', 'text-emerald-600 bg-emerald-500/10', CheckCircle2],
-    error: ['Failed', 'text-red-600 bg-red-500/10', AlertCircle],
-    running: ['Processing', 'text-accent bg-accent/10', Loader2],
+    done: [isAr ? 'مكتمل' : 'Done', 'text-emerald-600 bg-emerald-500/10', CheckCircle2],
+    error: [isAr ? 'فشل' : 'Failed', 'text-red-600 bg-red-500/10', AlertCircle],
+    running: [isAr ? 'قيد المعالجة' : 'Processing', 'text-accent bg-accent/10', Loader2],
   } as const;
   const [t, c, I] = m[s];
   return (
-    <span className={cx('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium', c)}>
+    <span className={cx('inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium', c, 'rounded px-1.5 py-0.5')}>
       <I size={12} className={s === 'running' ? 'animate-spin' : ''} />
       {t}
     </span>
@@ -71,7 +72,7 @@ export function Toaster() {
   useEffect(() => {
     const h = (e: Event) => {
       const d = (e as CustomEvent).detail;
-      const id = Date.now();
+      const id = Date.now() + Math.random();
       set((x) => [...x, { id, ...d }]);
       setTimeout(() => set((x) => x.filter((i) => i.id !== id)), 3500);
     };
@@ -79,7 +80,7 @@ export function Toaster() {
     return () => window.removeEventListener('toast', h);
   }, []);
   return (
-    <div role="status" aria-live="polite" className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
+    <div role="status" aria-live="polite" className="fixed bottom-4 end-4 z-50 flex flex-col gap-2">
       {t.map((i) => (
         <div
           key={i.id}

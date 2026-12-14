@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   UploadCloud,
   X,
@@ -11,43 +11,151 @@ import {
   ArrowUp,
   ArrowDown,
   Info,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { convert, fmt, MAX_MB, type Job, type Opts, type Tool } from './api';
+import { AiPdfPanel, PdfOrganizeEditor, PdfSignAnnotateEditor, renderPdfThumbs } from './PdfStudio';
 import { Btn, FileIcon, cx, toast } from './ui';
 
 type Phase = 'idle' | 'running' | 'done' | 'error';
 const extOf = (n: string) => n.split('.').pop()?.toLowerCase() || '';
 const IMG = ['jpg', 'jpeg', 'png', 'webp'];
+const IMAGE_CONVERTER_SLUGS = new Set([
+  'image-converter',
+  'png-to-jpg',
+  'webp-to-jpg',
+  'heic-to-jpg',
+  'jpg-to-png',
+  'heic-to-png',
+  'jpg-to-webp',
+  'svg-to-png',
+  'svg-to-jpg',
+]);
 
 export default function Workspace({
   tool,
   defaults,
+  initialFiles,
   lang,
   onJob,
 }: {
   tool: Tool;
   defaults: Opts;
+  initialFiles?: File[];
   lang: 'en' | 'ar';
   onJob: (j: Job) => void;
 }) {
   const isAr = lang === 'ar';
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>(() => initialFiles || []);
   const [phase, setPhase] = useState<Phase>('idle');
   const [up, setUp] = useState(0);
   const [over, setOver] = useState(false);
   const [adv, setAdv] = useState(false);
-  const [opts, setOpts] = useState<Opts>({ ranges: '', ...defaults, dpi: 150, ocr_lang: 'ara+eng' });
+  const [showPwd, setShowPwd] = useState(false);
+  const [pdfMeta, setPdfMeta] = useState<Record<string, { pages: number; thumb: string }>>({});
+
+  const defaultTargetFmt = useMemo(() => {
+    if (tool.slug.endsWith('-to-jpg')) return 'jpg';
+    if (tool.slug.endsWith('-to-webp')) return 'webp';
+    return 'png';
+  }, [tool.slug]);
+
+  const [opts, setOpts] = useState<Opts>(() => {
+    let saved: Partial<Opts> = {};
+    try {
+      saved = JSON.parse(localStorage.getItem(`pdfgo_opts_${tool.slug}`) || '{}') as Partial<Opts>;
+    } catch {
+      saved = {};
+    }
+    return {
+      ranges: '',
+      ...defaults,
+      dpi: 150,
+      ocr_lang: 'ara+eng',
+      watermark_text: isAr ? 'سري — PDFGO' : 'CONFIDENTIAL',
+      watermark_opacity: 0.25,
+      watermark_position: 'diagonal',
+      page_number_pos: 'bottom-center',
+      page_number_format: 'n_of_total',
+      page_number_start: 1,
+      password: '',
+      target_format: defaultTargetFmt,
+      ...saved,
+      page_order: '',
+      annotations: '',
+    };
+  });
+
   const [res, setRes] = useState<{ url: string; name: string; size: number; note?: string } | null>(null);
   const [err, setErr] = useState('');
   const ctl = useRef<AbortController | undefined>(undefined);
   const input = useRef<HTMLInputElement>(null);
-  const set = (k: string, v: string | number) => setOpts((o) => ({ ...o, [k]: v }));
+  const renderedKeysRef = useRef<Set<string>>(new Set());
+
+  const set = useCallback(
+    (k: keyof Opts, v: string | number) => {
+      setOpts((o) => {
+        const next = { ...o, [k]: v };
+        if (k !== 'password' && k !== 'page_order' && k !== 'annotations') {
+          try {
+            const { password: _p, page_order: _po, annotations: _an, ...persistable } = next;
+            localStorage.setItem(`pdfgo_opts_${tool.slug}`, JSON.stringify(persistable));
+          } catch {
+            // ignore storage errors
+          }
+        }
+        return next;
+      });
+    },
+    [tool.slug]
+  );
+
+  const setPageOrder = useCallback((val: string) => set('page_order', val), [set]);
+  const setAnnotations = useCallback((val: string) => set('annotations', val), [set]);
+
+  useEffect(() => {
+    if (initialFiles && initialFiles.length > 0) {
+      setFiles(tool.multiple ? initialFiles.slice(0, 30) : initialFiles.slice(0, 1));
+    }
+  }, [initialFiles, tool.multiple]);
+
+  // Render first-page thumbnail & page count for uploaded PDFs (except organize/sign which have dedicated full previews)
+  useEffect(() => {
+    if (tool.slug === 'pdf-organize' || tool.slug === 'pdf-sign' || tool.slug === 'ai-pdf-assistant') return;
+    let dead = false;
+    files.forEach((f) => {
+      if (extOf(f.name) !== 'pdf') return;
+      const key = `${f.name}:${f.size}:${f.lastModified}`;
+      if (renderedKeysRef.current.has(key)) return;
+      renderedKeysRef.current.add(key);
+      renderPdfThumbs(f, 0.25, 1, () => dead)
+        .then(({ thumbs, totalPages }) => {
+          if (dead) {
+            renderedKeysRef.current.delete(key);
+            return;
+          }
+          setPdfMeta((prev) => ({
+            ...prev,
+            [key]: { pages: totalPages, thumb: thumbs[0] || '' },
+          }));
+        })
+        .catch(() => {
+          // ignore preview errors; server validation handles corrupt/encrypted PDFs cleanly
+        });
+    });
+    return () => {
+      dead = true;
+    };
+  }, [files, tool.slug]);
 
   const problems = useMemo(
     () =>
       files.map((f) => {
         const e = extOf(f.name);
-        const allowed = tool.ext.includes(e) || (tool.slug === 'images-to-pdf' && (e === 'tif' || e === 'tiff'));
+        const allowed =
+          tool.ext.includes(e) ||
+          ((tool.slug === 'images-to-pdf' || tool.slug === 'image-converter') && (e === 'tif' || e === 'tiff'));
         if (!allowed) {
           return isAr
             ? `صيغة غير مدعومة .${e || '?'} — استخدم ${tool.ext.join(', ').toUpperCase()}`
@@ -83,6 +191,10 @@ export default function Workspace({
     };
   }, [res?.url]);
 
+  if (tool.slug === 'ai-pdf-assistant') {
+    return <AiPdfPanel initialFile={files[0] || null} lang={lang} onJob={onJob} />;
+  }
+
   const add = (list: FileList | null) => {
     if (!list?.length) return;
     let n = Array.from(list);
@@ -108,13 +220,29 @@ export default function Workspace({
     });
   };
 
-  const valid = files.length >= tool.min && problems.every((p) => !p);
+  const extraMissing = (() => {
+    if (tool.slug === 'pdf-protect' && (!opts.password || opts.password.length < 4)) {
+      return isAr ? 'أدخل كلمة مرور من 4 أحرف على الأقل' : 'Enter a password (min 4 characters)';
+    }
+    if (tool.slug === 'pdf-unlock' && !opts.password) {
+      return isAr ? 'أدخل كلمة مرور الملف لفك القفل' : 'Enter the PDF password to unlock';
+    }
+    if (tool.slug === 'pdf-watermark' && !opts.watermark_text?.trim()) {
+      return isAr ? 'أدخل نص العلامة المائية' : 'Enter watermark text';
+    }
+    if (tool.slug === 'pdf-sign' && files.length > 0 && !opts.annotations) {
+      return isAr ? 'أضف توقيعاً أو نصاً أو تظليلاً على الصفحة' : 'Place at least one signature, text note, or highlight';
+    }
+    return '';
+  })();
+
+  const valid = files.length >= tool.min && problems.every((p) => !p) && !extraMissing;
   const need =
     files.length < tool.min
       ? isAr
         ? `أضف ${tool.min} ملفات على الأقل`
         : `Add at least ${tool.min} file${tool.min > 1 ? 's' : ''}`
-      : '';
+      : extraMissing;
 
   const start = async () => {
     ctl.current = new AbortController();
@@ -158,6 +286,8 @@ export default function Workspace({
   const lbl = 'mb-1.5 block text-xs font-medium text-muted';
   const field = 'h-9 w-full rounded-md border border-line bg-surface px-2.5 text-sm focus-visible:outline-2 focus-visible:outline-accent';
   const s = tool.slug;
+  const isImageConverter = IMAGE_CONVERTER_SLUGS.has(s);
+  const effectiveImgOut = isImageConverter ? String(opts.target_format || tool.out) : tool.out;
 
   if (phase === 'done' && res) {
     const outExt = extOf(res.name);
@@ -178,24 +308,24 @@ export default function Workspace({
         )}
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-lg border border-line bg-surface p-4">
-            <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">{isAr ? 'الأصل' : 'Original'}</p>
+            <p className="mb-3 text-xs font-medium text-muted">{isAr ? 'الأصل' : 'Original'}</p>
             {files.map((f, idx) => (
               <div key={f.name + idx} className="flex items-center gap-3 py-1.5">
                 <FileIcon ext={extOf(f.name)} />
                 <div className="min-w-0">
                   <p className="truncate text-sm">{f.name}</p>
-                  <p className="text-xs text-muted">{fmt(f.size)}</p>
+                  <p className="text-xs text-muted tabular-nums">{fmt(f.size)}</p>
                 </div>
               </div>
             ))}
           </div>
           <div className="rounded-lg border border-line bg-surface p-4">
-            <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">{isAr ? 'الناتج' : 'Output'}</p>
+            <p className="mb-3 text-xs font-medium text-muted">{isAr ? 'الناتج' : 'Output'}</p>
             <div className="flex items-center gap-3">
               <FileIcon ext={outExt} />
               <div className="min-w-0">
                 <p className="truncate text-sm">{res.name}</p>
-                <p className="text-xs text-muted">
+                <p className="text-xs text-muted tabular-nums">
                   {fmt(res.size)} ·{' '}
                   {ratioSaved > 0
                     ? isAr
@@ -205,7 +335,7 @@ export default function Workspace({
                 </p>
               </div>
             </div>
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
               <a href={res.url} download={res.name}>
                 <Btn>
                   <Download size={16} />
@@ -222,6 +352,8 @@ export default function Workspace({
         <div className="mt-4 overflow-hidden rounded-lg border border-line bg-surface">
           {outExt === 'pdf' ? (
             <iframe title={isAr ? 'معاينة النتيجة' : 'Result preview'} src={res.url} className="h-[480px] w-full" />
+          ) : outExt === 'html' ? (
+            <iframe title={isAr ? 'معاينة التقرير' : 'Report preview'} src={res.url} sandbox="" className="h-[480px] w-full bg-white" />
           ) : IMG.includes(outExt) ? (
             <img alt={isAr ? 'معاينة النتيجة' : 'Result preview'} src={res.url} className="mx-auto max-h-[480px]" />
           ) : (
@@ -256,7 +388,7 @@ export default function Workspace({
         }}
         className={cx(
           'cursor-pointer rounded-lg border border-dashed px-6 text-center transition focus-visible:outline-2 focus-visible:outline-accent',
-          files.length ? 'py-6' : 'py-16',
+          files.length ? 'py-6' : 'py-14',
           over ? 'border-accent bg-accent/5' : 'border-line bg-surface hover:bg-hover',
           phase === 'running' && 'pointer-events-none opacity-50'
         )}
@@ -299,112 +431,297 @@ export default function Workspace({
 
       {files.length > 0 && (
         <ul className="mt-4 divide-y divide-line rounded-lg border border-line bg-surface">
-          {files.map((f, i) => (
-            <li key={f.name + i} className="flex items-center gap-3 px-3 py-2.5">
-              {thumbs[i] ? <img src={thumbs[i]} alt="" className="size-9 rounded-md object-cover" /> : <FileIcon ext={extOf(f.name)} />}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm">{f.name}</p>
-                {problems[i] ? (
-                  <p className="flex items-center gap-1 text-xs text-red-600">
-                    <AlertCircle size={12} />
-                    {problems[i]}
-                  </p>
+          {files.map((f, i) => {
+            const pKey = `${f.name}:${f.size}:${f.lastModified}`;
+            const meta = pdfMeta[pKey];
+            return (
+              <li key={f.name + i} className="flex items-center gap-3 px-3 py-2.5">
+                {thumbs[i] ? (
+                  <img src={thumbs[i]} alt="" className="size-10 rounded-md object-cover border border-line" />
+                ) : meta?.thumb ? (
+                  <img src={meta.thumb} alt="" className="h-10 w-8 rounded border border-line bg-white object-contain" />
                 ) : (
-                  <p className="text-xs text-muted">{fmt(f.size)}</p>
+                  <FileIcon ext={extOf(f.name)} />
                 )}
-              </div>
-              {tool.multiple && files.length > 1 && (
-                <div className="flex items-center gap-0.5">
-                  <button
-                    type="button"
-                    aria-label={isAr ? `تحريك ${f.name} للأعلى` : `Move ${f.name} up`}
-                    disabled={phase === 'running' || i === 0}
-                    onClick={() => move(i, -1)}
-                    className="rounded p-1.5 text-muted hover:bg-hover hover:text-fg disabled:opacity-30"
-                  >
-                    <ArrowUp size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={isAr ? `تحريك ${f.name} للأسفل` : `Move ${f.name} down`}
-                    disabled={phase === 'running' || i === files.length - 1}
-                    onClick={() => move(i, 1)}
-                    className="rounded p-1.5 text-muted hover:bg-hover hover:text-fg disabled:opacity-30"
-                  >
-                    <ArrowDown size={15} />
-                  </button>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm">{f.name}</p>
+                  {problems[i] ? (
+                    <p className="flex items-center gap-1 text-xs text-red-600">
+                      <AlertCircle size={12} />
+                      {problems[i]}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted tabular-nums">
+                      {fmt(f.size)}
+                      {meta?.pages ? ` · ${meta.pages} ${isAr ? 'صفحة' : meta.pages === 1 ? 'page' : 'pages'}` : ''}
+                    </p>
+                  )}
                 </div>
-              )}
-              <button
-                type="button"
-                aria-label={isAr ? `إزالة ${f.name}` : `Remove ${f.name}`}
-                disabled={phase === 'running'}
-                onClick={() => setFiles(files.filter((_, j) => j !== i))}
-                className="rounded p-1.5 text-muted hover:bg-hover hover:text-fg disabled:opacity-40"
-              >
-                <X size={16} />
-              </button>
-            </li>
-          ))}
+                {tool.multiple && files.length > 1 && (
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      aria-label={isAr ? `تحريك ${f.name} للأعلى` : `Move ${f.name} up`}
+                      disabled={phase === 'running' || i === 0}
+                      onClick={() => move(i, -1)}
+                      className="rounded p-1.5 text-muted hover:bg-hover hover:text-fg disabled:opacity-30"
+                    >
+                      <ArrowUp size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={isAr ? `تحريك ${f.name} للأسفل` : `Move ${f.name} down`}
+                      disabled={phase === 'running' || i === files.length - 1}
+                      onClick={() => move(i, 1)}
+                      className="rounded p-1.5 text-muted hover:bg-hover hover:text-fg disabled:opacity-30"
+                    >
+                      <ArrowDown size={15} />
+                    </button>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  aria-label={isAr ? `إزالة ${f.name}` : `Remove ${f.name}`}
+                  disabled={phase === 'running'}
+                  onClick={() => setFiles(files.filter((_, j) => j !== i))}
+                  className="rounded p-1.5 text-muted hover:bg-hover hover:text-fg disabled:opacity-40"
+                >
+                  <X size={16} />
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
 
-      <div className="mt-4 rounded-lg border border-line bg-surface p-4">
-        <p className="mb-3 text-sm font-medium">
-          {isAr ? 'الإعدادات' : 'Options'} <span className="font-normal text-muted">· {isAr ? 'المخرج' : 'output'} {tool.out.toUpperCase()}</span>
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {(s === 'pdf-split' || s === 'pdf-extract-pages') && (
-            <div>
-              <label className={lbl} htmlFor="r">
-                {isAr ? 'نطاق الصفحات' : 'Page ranges'}
-              </label>
-              <input id="r" className={field} placeholder="1,3,5-8" value={opts.ranges} onChange={(e) => set('ranges', e.target.value)} />
-            </div>
-          )}
-          {s === 'pdf-compress' && (
-            <div>
-              <label className={lbl} htmlFor="c">
-                {isAr ? 'مستوى الضغط' : 'Compression'}
-              </label>
-              <select id="c" className={field} value={opts.compression} onChange={(e) => set('compression', e.target.value)}>
-                <option value="low">{isAr ? 'منخفض — أفضل جودة' : 'Low — best quality'}</option>
-                <option value="medium">{isAr ? 'متوسط — متوازن' : 'Medium — balanced'}</option>
-                <option value="high">{isAr ? 'عالي — أصغر حجم' : 'High — smallest file'}</option>
-              </select>
-            </div>
-          )}
-          {IMG.includes(tool.out) && (
-            <div>
-              <label className={lbl} htmlFor="q">
-                {isAr ? `الجودة: ${opts.quality}` : `Quality: ${opts.quality}`}
-              </label>
-              <input
-                id="q"
-                type="range"
-                min={40}
-                max={100}
-                className="w-full accent-[var(--accent)]"
-                value={opts.quality}
-                onChange={(e) => set('quality', +e.target.value)}
-              />
-            </div>
-          )}
-          {!(s === 'pdf-split' || s === 'pdf-extract-pages' || s === 'pdf-compress' || IMG.includes(tool.out)) && (
-            <p className="text-sm text-muted sm:col-span-2">
-              {isAr ? 'لا توجد إعدادات إضافية مطلوبة — الإعدادات الافتراضية مناسبة لهذه الأداة.' : 'No options needed — defaults work for this tool.'}
-            </p>
-          )}
-        </div>
-        {((s.startsWith('pdf-to-') && IMG.includes(tool.out)) || s === 'pdf-ocr') && (
-          <>
-            <button type="button" onClick={() => setAdv(!adv)} aria-expanded={adv} className="mt-4 flex items-center gap-1 text-sm text-muted hover:text-fg">
-              <ChevronDown size={14} className={adv ? 'rotate-180' : ''} />
-              {isAr ? 'إعدادات متقدمة' : 'Advanced settings'}
-            </button>
-            {adv && (
-              <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                {IMG.includes(tool.out) && (
+      {s === 'pdf-organize' && files[0] && !problems[0] && (
+        <PdfOrganizeEditor file={files[0]} lang={lang} onChange={setPageOrder} />
+      )}
+
+      {s === 'pdf-sign' && files[0] && !problems[0] && (
+        <PdfSignAnnotateEditor file={files[0]} lang={lang} onChange={setAnnotations} />
+      )}
+
+      {s !== 'pdf-organize' && s !== 'pdf-sign' && (
+        <div className="mt-4 rounded-lg border border-line bg-surface p-4">
+          <p className="mb-3 text-sm font-medium">
+            {isAr ? 'الإعدادات' : 'Options'}{' '}
+            <span className="font-normal text-muted">· {isAr ? 'المخرج' : 'output'} {effectiveImgOut.toUpperCase()}</span>
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {(s === 'pdf-split' || s === 'pdf-extract-pages') && (
+              <div>
+                <label className={lbl} htmlFor="r">
+                  {isAr ? 'نطاق الصفحات' : 'Page ranges'}
+                </label>
+                <input id="r" className={field} placeholder="1,3,5-8" value={opts.ranges} onChange={(e) => set('ranges', e.target.value)} />
+              </div>
+            )}
+
+            {s === 'pdf-compress' && (
+              <div>
+                <label className={lbl} htmlFor="c">
+                  {isAr ? 'مستوى الضغط' : 'Compression'}
+                </label>
+                <select id="c" className={field} value={opts.compression} onChange={(e) => set('compression', e.target.value)}>
+                  <option value="low">{isAr ? 'منخفض — أفضل جودة' : 'Low — best quality'}</option>
+                  <option value="medium">{isAr ? 'متوسط — متوازن' : 'Medium — balanced'}</option>
+                  <option value="high">{isAr ? 'عالي — أصغر حجم' : 'High — smallest file'}</option>
+                </select>
+              </div>
+            )}
+
+            {s === 'pdf-ocr' && (
+              <div>
+                <label className={lbl} htmlFor="ocr-l">
+                  {isAr ? 'لغات التعرف الضوئي (OCR)' : 'OCR languages'}
+                </label>
+                <select id="ocr-l" className={field} value={opts.ocr_lang} onChange={(e) => set('ocr_lang', e.target.value)}>
+                  <option value="ara+eng">{isAr ? 'العربية + الإنجليزية' : 'Arabic + English'}</option>
+                  <option value="ara+eng+fra">{isAr ? 'العربية + الإنجليزية + الفرنسية' : 'Arabic + English + French'}</option>
+                  <option value="ara">{isAr ? 'العربية فقط' : 'Arabic only'}</option>
+                  <option value="eng">{isAr ? 'الإنجليزية فقط' : 'English only'}</option>
+                  <option value="fra">{isAr ? 'الفرنسية فقط' : 'French only'}</option>
+                </select>
+              </div>
+            )}
+
+            {isImageConverter && (
+              <div>
+                <label className={lbl} htmlFor="img-fmt">
+                  {isAr ? 'صيغة الإخراج' : 'Output format'}
+                </label>
+                <select
+                  id="img-fmt"
+                  className={field}
+                  value={opts.target_format || tool.out}
+                  onChange={(e) => set('target_format', e.target.value)}
+                >
+                  <option value="png">PNG</option>
+                  <option value="jpg">JPG</option>
+                  <option value="webp">WEBP</option>
+                </select>
+              </div>
+            )}
+
+            {IMG.includes(effectiveImgOut) && effectiveImgOut !== 'png' && (
+              <div>
+                <label className={lbl} htmlFor="q">
+                  {isAr ? `الجودة: ${opts.quality}` : `Quality: ${opts.quality}`}
+                </label>
+                <input
+                  id="q"
+                  type="range"
+                  min={40}
+                  max={100}
+                  className="w-full accent-[var(--accent)]"
+                  value={opts.quality}
+                  onChange={(e) => set('quality', +e.target.value)}
+                />
+              </div>
+            )}
+
+            {s === 'pdf-watermark' && (
+              <>
+                <div className="sm:col-span-2">
+                  <label className={lbl} htmlFor="wm-text">
+                    {isAr ? 'نص العلامة المائية (عربي أو إنجليزي)' : 'Watermark text'}
+                  </label>
+                  <input
+                    id="wm-text"
+                    className={field}
+                    value={opts.watermark_text || ''}
+                    onChange={(e) => set('watermark_text', e.target.value)}
+                    placeholder={isAr ? 'مثال: سري للغاية' : 'e.g. CONFIDENTIAL'}
+                  />
+                </div>
+                <div>
+                  <label className={lbl} htmlFor="wm-pos">
+                    {isAr ? 'الموضع' : 'Position'}
+                  </label>
+                  <select id="wm-pos" className={field} value={opts.watermark_position} onChange={(e) => set('watermark_position', e.target.value)}>
+                    <option value="diagonal">{isAr ? 'مائل في المنتصف' : 'Diagonal center'}</option>
+                    <option value="top">{isAr ? 'أعلى الصفحة' : 'Top header'}</option>
+                    <option value="bottom">{isAr ? 'أسفل الصفحة' : 'Bottom footer'}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={lbl} htmlFor="wm-op">
+                    {isAr ? `الشفافية: ${Math.round((opts.watermark_opacity || 0.25) * 100)}%` : `Opacity: ${Math.round((opts.watermark_opacity || 0.25) * 100)}%`}
+                  </label>
+                  <input
+                    id="wm-op"
+                    type="range"
+                    min={10}
+                    max={80}
+                    className="w-full accent-[var(--accent)]"
+                    value={Math.round((opts.watermark_opacity || 0.25) * 100)}
+                    onChange={(e) => set('watermark_opacity', Number(e.target.value) / 100)}
+                  />
+                </div>
+              </>
+            )}
+
+            {s === 'pdf-page-numbers' && (
+              <>
+                <div>
+                  <label className={lbl} htmlFor="pn-fmt">
+                    {isAr ? 'تنسيق الترقيم' : 'Format'}
+                  </label>
+                  <select id="pn-fmt" className={field} value={opts.page_number_format} onChange={(e) => set('page_number_format', e.target.value)}>
+                    <option value="n_of_total">1 / N</option>
+                    <option value="page_n">Page 1</option>
+                    <option value="plain">1, 2, 3</option>
+                    <option value="ar_page">صفحة 1 من N</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={lbl} htmlFor="pn-pos">
+                    {isAr ? 'الموضع' : 'Position'}
+                  </label>
+                  <select id="pn-pos" className={field} value={opts.page_number_pos} onChange={(e) => set('page_number_pos', e.target.value)}>
+                    <option value="bottom-center">{isAr ? 'أسفل الوسط' : 'Bottom center'}</option>
+                    <option value="bottom-right">{isAr ? 'أسفل اليمين' : 'Bottom right'}</option>
+                    <option value="bottom-left">{isAr ? 'أسفل اليسار' : 'Bottom left'}</option>
+                    <option value="top-center">{isAr ? 'أعلى الوسط' : 'Top center'}</option>
+                    <option value="top-right">{isAr ? 'أعلى اليمين' : 'Top right'}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={lbl} htmlFor="pn-start">
+                    {isAr ? 'البدء من رقم' : 'Start numbering at'}
+                  </label>
+                  <input
+                    id="pn-start"
+                    type="number"
+                    min={1}
+                    max={9999}
+                    className={field}
+                    value={opts.page_number_start || 1}
+                    onChange={(e) => set('page_number_start', Math.max(1, Number(e.target.value) || 1))}
+                  />
+                </div>
+              </>
+            )}
+
+            {(s === 'pdf-protect' || s === 'pdf-unlock') && (
+              <div className="sm:col-span-2">
+                <label className={lbl} htmlFor="pdf-pwd">
+                  {s === 'pdf-protect'
+                    ? isAr
+                      ? 'كلمة المرور لحماية الملف (4 أحرف فأكثر)'
+                      : 'Password to lock PDF (4+ characters)'
+                    : isAr
+                      ? 'كلمة مرور الملف الحالية'
+                      : 'Current PDF password'}
+                </label>
+                <div className="relative">
+                  <input
+                    id="pdf-pwd"
+                    type={showPwd ? 'text' : 'password'}
+                    className={cx(field, 'pe-10')}
+                    value={opts.password || ''}
+                    onChange={(e) => set('password', e.target.value)}
+                    placeholder="••••••••"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPwd ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPwd((v) => !v)}
+                    className="absolute end-2 top-2 rounded p-1 text-muted hover:text-fg"
+                  >
+                    {showPwd ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {!(
+              s === 'pdf-split' ||
+              s === 'pdf-extract-pages' ||
+              s === 'pdf-compress' ||
+              s === 'pdf-ocr' ||
+              s === 'pdf-watermark' ||
+              s === 'pdf-page-numbers' ||
+              s === 'pdf-protect' ||
+              s === 'pdf-unlock' ||
+              isImageConverter ||
+              IMG.includes(effectiveImgOut)
+            ) && (
+              <p className="text-sm text-muted sm:col-span-2">
+                {isAr ? 'لا توجد إعدادات إضافية مطلوبة — الإعدادات الافتراضية مناسبة لهذه الأداة.' : 'No options needed — defaults work for this tool.'}
+              </p>
+            )}
+          </div>
+
+          {s.startsWith('pdf-to-') && IMG.includes(tool.out) && (
+            <>
+              <button type="button" onClick={() => setAdv(!adv)} aria-expanded={adv} className="mt-4 flex items-center gap-1 text-sm text-muted hover:text-fg">
+                <ChevronDown size={14} className={adv ? 'rotate-180' : ''} />
+                {isAr ? 'إعدادات متقدمة' : 'Advanced settings'}
+              </button>
+              {adv && (
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className={lbl} htmlFor="d">
                       {isAr ? 'الدقة (DPI)' : 'Resolution (DPI)'}
@@ -415,24 +732,12 @@ export default function Workspace({
                       ))}
                     </select>
                   </div>
-                )}
-                {s === 'pdf-ocr' && (
-                  <div>
-                    <label className={lbl} htmlFor="o">
-                      {isAr ? 'لغة التعرف الضوئي' : 'OCR language'}
-                    </label>
-                    <select id="o" className={field} value={opts.ocr_lang} onChange={(e) => set('ocr_lang', e.target.value)}>
-                      <option value="ara+eng">{isAr ? 'العربية + الإنجليزية' : 'Arabic + English'}</option>
-                      <option value="eng">{isAr ? 'الإنجليزية' : 'English'}</option>
-                      <option value="ara">{isAr ? 'العربية' : 'Arabic'}</option>
-                    </select>
-                  </div>
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {phase === 'error' && (
         <div role="alert" className="mt-4 rounded-lg border border-red-500/30 bg-red-500/5 p-4 text-sm">
@@ -444,7 +749,7 @@ export default function Workspace({
         </div>
       )}
 
-      <div className="mt-5 flex items-center gap-3">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
         {phase === 'running' ? (
           <>
             <div className="flex-1">

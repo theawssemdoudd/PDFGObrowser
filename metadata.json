@@ -1,5 +1,6 @@
 {
   "name": "PDFGO",
   "description": "Convert, organize, and optimize PDF documents, office files, and images in seconds.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

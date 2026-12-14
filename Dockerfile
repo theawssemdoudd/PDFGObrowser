@@ -8,6 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
     tesseract-ocr-ara \
     tesseract-ocr-eng \
+    tesseract-ocr-fra \
     libreoffice-writer \
     libreoffice-calc \
     libreoffice-impress \

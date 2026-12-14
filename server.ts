@@ -7,6 +7,7 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import multer from 'multer';
 import { CATALOG } from './src/catalog.js';
+import { runAiPdfAssistant, type AiPdfTask } from './src/ai.js';
 import { ClientError, convertFiles, findBinary } from './src/converter.js';
 import type { StagedFile } from './src/types.js';
 
@@ -42,7 +43,7 @@ app.use((_req: Request, res: Response, next: NextFunction) => {
 
 const convertLimiter = rateLimit({
   windowMs: 5 * 60 * 1000,
-  limit: 40,
+  limit: 120,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { detail: 'Too many conversion requests. Please wait a few minutes and try again.' },
@@ -77,8 +78,44 @@ app.get('/docs', (_req: Request, res: Response) => {
 <p style="color:#78716c;margin-top:0">Document and image conversion endpoints.</p>
 <div class="docs-card"><span class="badge">GET</span><code class="docs-code">/api/health</code><p>Returns service status, tool count, upload limit, and available system binaries.</p></div>
 <div class="docs-card"><span class="badge">GET</span><code class="docs-code">/api/tools</code><p>Returns the full catalog of ${CATALOG.length} supported conversion tools.</p></div>
-<div class="docs-card"><span class="badge">POST</span><code class="docs-code">/api/convert</code><p>Multipart form-data upload: <code class="docs-code">slug</code>, <code class="docs-code">files</code> (up to 30 files, max ${MAX_UPLOAD_MB} MB each), plus optional <code class="docs-code">ranges</code>, <code class="docs-code">compression</code>, <code class="docs-code">quality</code>, <code class="docs-code">dpi</code>, <code class="docs-code">ocr_lang</code>.</p></div>
+  <div class="docs-card"><span class="badge">POST</span><code class="docs-code">/api/convert</code><p>Multipart form-data upload: <code class="docs-code">slug</code>, <code class="docs-code">files</code> (up to 30 files, max ${MAX_UPLOAD_MB} MB each), plus optional <code class="docs-code">ranges</code>, <code class="docs-code">compression</code>, <code class="docs-code">quality</code>, <code class="docs-code">dpi</code>, <code class="docs-code">ocr_lang</code>, <code class="docs-code">target_format</code>, <code class="docs-code">watermark_text</code>, <code class="docs-code">page_order</code>, <code class="docs-code">annotations</code>.</p></div>
+  <div class="docs-card"><span class="badge">POST</span><code class="docs-code">/api/ai/pdf</code><p>AI PDF analysis: multipart <code class="docs-code">file</code> (PDF), <code class="docs-code">task</code> (<code class="docs-code">summarize | qa | extract | translate</code>), optional <code class="docs-code">question</code> and <code class="docs-code">target_lang</code>.</p></div>
 </div></body></html>`);
+});
+
+function resolveBaseUrl(req: Request): string {
+  const configured = process.env.APP_URL?.trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'https';
+  const host = req.get('host') || `localhost:${PORT}`;
+  return `${proto}://${host}`;
+}
+
+app.get('/robots.txt', (req: Request, res: Response) => {
+  const base = resolveBaseUrl(req);
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${base}/sitemap.xml\n`);
+});
+
+app.get('/sitemap.xml', (req: Request, res: Response) => {
+  const base = resolveBaseUrl(req);
+  const escapeXml = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const staticPaths = ['/', '/tools', '/privacy', '/terms'];
+  const urls = [
+    ...staticPaths.map((p) => ({ loc: `${base}${p}`, prio: p === '/' ? '1.0' : '0.8' })),
+    ...CATALOG.map((t) => ({ loc: `${base}/tools/${t.slug}`, prio: '0.9' })),
+  ];
+  const entries = urls
+    .map(
+      (u) =>
+        `<url><loc>${escapeXml(u.loc)}</loc><xhtml:link rel="alternate" hreflang="en" href="${escapeXml(u.loc)}"/><xhtml:link rel="alternate" hreflang="ar" href="${escapeXml(u.loc)}?lang=ar"/><xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(u.loc)}"/><changefreq>weekly</changefreq><priority>${u.prio}</priority></url>`
+    )
+    .join('');
+  res
+    .type('application/xml')
+    .send(
+      `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${entries}</urlset>`
+    );
 });
 
 app.get('/api/health', async (_req: Request, res: Response) => {
@@ -94,6 +131,7 @@ app.get('/api/health', async (_req: Request, res: Response) => {
     libreoffice: libreoffice !== null,
     ghostscript: ghostscript !== null,
     tesseract: tesseract !== null,
+    ai_available: Boolean(process.env.GEMINI_API_KEY?.trim()),
     max_upload_mb: MAX_UPLOAD_MB,
   });
 });
@@ -161,6 +199,17 @@ app.post('/api/convert', convertLimiter, upload.array('files', 30), async (req: 
       quality: Number(req.body?.quality || 90),
       dpi: Number(req.body?.dpi || 150),
       ocr_lang: String(req.body?.ocr_lang || 'ara+eng'),
+      password: req.body?.password !== undefined ? String(req.body.password) : undefined,
+      owner_password: req.body?.owner_password !== undefined ? String(req.body.owner_password) : undefined,
+      watermark_text: req.body?.watermark_text !== undefined ? String(req.body.watermark_text) : undefined,
+      watermark_opacity: req.body?.watermark_opacity !== undefined ? Number(req.body.watermark_opacity) : undefined,
+      watermark_position: req.body?.watermark_position !== undefined ? String(req.body.watermark_position) : undefined,
+      page_order: req.body?.page_order !== undefined ? String(req.body.page_order) : undefined,
+      page_number_pos: req.body?.page_number_pos !== undefined ? String(req.body.page_number_pos) : undefined,
+      page_number_format: req.body?.page_number_format !== undefined ? String(req.body.page_number_format) : undefined,
+      page_number_start: req.body?.page_number_start !== undefined ? Number(req.body.page_number_start) : undefined,
+      annotations: req.body?.annotations !== undefined ? String(req.body.annotations) : undefined,
+      target_format: req.body?.target_format !== undefined ? String(req.body.target_format) : undefined,
       signal: abortCtl.signal,
     });
 
@@ -200,6 +249,65 @@ app.post('/api/convert', convertLimiter, upload.array('files', 30), async (req: 
   }
 });
 
+app.post('/api/ai/pdf', convertLimiter, upload.single('file'), async (req: Request, res: Response) => {
+  const file = req.file;
+  const abortCtl = new AbortController();
+  const onClose = () => {
+    if (!res.writableEnded) abortCtl.abort();
+  };
+  res.on('close', onClose);
+
+  try {
+    if (!file) {
+      res.status(400).json({ detail: 'Upload a PDF file to analyze.' });
+      return;
+    }
+    if (file.size === 0) {
+      throw new ClientError(400, `${file.originalname}: file is empty.`);
+    }
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (ext !== '.pdf') {
+      throw new ClientError(415, 'AI PDF Assistant accepts PDF files only.');
+    }
+
+    const rawTask = String(req.body?.task || 'summarize') as AiPdfTask;
+    if (!['summarize', 'qa', 'extract', 'translate'].includes(rawTask)) {
+      throw new ClientError(400, 'Unsupported AI task.');
+    }
+
+    const pdfBuffer = await fs.readFile(file.path);
+    const out = await runAiPdfAssistant({
+      pdfBuffer,
+      filename: file.originalname || 'document.pdf',
+      task: rawTask,
+      question: req.body?.question ? String(req.body.question) : undefined,
+      targetLang: req.body?.target_lang ? String(req.body.target_lang) : undefined,
+      uiLang: req.body?.ui_lang === 'ar' ? 'ar' : 'en',
+      signal: abortCtl.signal,
+    });
+
+    if (abortCtl.signal.aborted || res.writableEnded) return;
+    res.json(out);
+  } catch (err) {
+    if (res.headersSent) return;
+    if (err instanceof ClientError) {
+      res.status(err.statusCode).json({ detail: err.message });
+      return;
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      res.status(499).json({ detail: 'Request cancelled.' });
+      return;
+    }
+    console.error('[PDFGO AI error]', err);
+    res.status(500).json({ detail: 'AI PDF analysis failed unexpectedly.' });
+  } finally {
+    res.off('close', onClose);
+    if (file?.path) {
+      await fs.rm(file.path, { force: true }).catch(() => {});
+    }
+  }
+});
+
 app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
   if (err instanceof multer.MulterError) {
     const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
@@ -221,6 +329,46 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
   next(err);
 });
 
+function escAttr(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function injectToolSeo(baseHtml: string, req: Request, spec: (typeof CATALOG)[number]): string {
+  const base = resolveBaseUrl(req);
+  const canonical = `${base}/tools/${spec.slug}`;
+  const isAr = req.query.lang === 'ar';
+  const title = isAr ? `${spec.ar} — PDFGO` : `${spec.title} — PDFGO`;
+  const desc = isAr ? spec.ar_subtitle || spec.subtitle : spec.subtitle;
+  const ldJson = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: `${spec.title} — PDFGO`,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'All',
+    description: desc,
+    url: canonical,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  });
+  return baseHtml
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escAttr(title)}</title>`)
+    .replace(
+      /<meta\s+name="description"[\s\S]*?\/?>/i,
+      `<meta name="description" content="${escAttr(desc)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:title"[\s\S]*?\/?>/i,
+      `<meta property="og:title" content="${escAttr(title)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"[\s\S]*?\/?>/i,
+      `<meta property="og:description" content="${escAttr(desc)}" />`
+    )
+    .replace(
+      /<\/head>/i,
+      `<link rel="canonical" href="${escAttr(canonical)}" />\n<link rel="alternate" hreflang="en" href="${escAttr(canonical)}" />\n<link rel="alternate" hreflang="ar" href="${escAttr(canonical)}?lang=ar" />\n<link rel="alternate" hreflang="x-default" href="${escAttr(canonical)}" />\n<script type="application/ld+json">${ldJson}</script>\n</head>`
+    );
+}
+
 async function mountFrontendAndListen() {
   app.get('/tools/:slug', (req: Request, res: Response, next: NextFunction) => {
     const exists = CATALOG.some((item) => item.slug === req.params.slug);
@@ -238,11 +386,39 @@ async function mountFrontendAndListen() {
       server: { middlewareMode: true },
       appType: 'spa',
     });
+    const devIndexPath = path.join(ROOT, 'web', 'index.html');
+    app.get('/tools/:slug', async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const spec = CATALOG.find((item) => item.slug === req.params.slug);
+        if (!spec || !fsSync.existsSync(devIndexPath)) {
+          next();
+          return;
+        }
+        const raw = await fs.readFile(devIndexPath, 'utf-8');
+        const injected = injectToolSeo(raw, req, spec);
+        const transformed = await vite.transformIndexHtml(req.originalUrl, injected);
+        res.status(200).type('html').send(transformed);
+      } catch (err) {
+        next(err);
+      }
+    });
     app.use(vite.middlewares);
   } else {
     const staticRoot = fsSync.existsSync(path.join(WEB_DIST, 'index.html')) ? WEB_DIST : PUBLIC_DIR;
+    const baseHtml = fsSync.existsSync(path.join(staticRoot, 'index.html'))
+      ? fsSync.readFileSync(path.join(staticRoot, 'index.html'), 'utf-8')
+      : '';
+
     app.use(express.static(staticRoot));
-    app.get(['/', '/tools', '/tools/:slug', '/files', '/settings', '/privacy', '/terms'], (_req: Request, res: Response) => {
+    app.get('/tools/:slug', (req: Request, res: Response) => {
+      const spec = CATALOG.find((item) => item.slug === req.params.slug);
+      if (!spec || !baseHtml) {
+        res.sendFile(path.join(staticRoot, 'index.html'));
+        return;
+      }
+      res.type('html').send(injectToolSeo(baseHtml, req, spec));
+    });
+    app.get(['/', '/tools', '/files', '/settings', '/privacy', '/terms'], (_req: Request, res: Response) => {
       res.sendFile(path.join(staticRoot, 'index.html'));
     });
   }

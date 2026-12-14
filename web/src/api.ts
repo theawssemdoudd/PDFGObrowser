@@ -17,6 +17,17 @@ export interface Opts {
   quality?: number;
   dpi?: number;
   ocr_lang?: string;
+  password?: string;
+  owner_password?: string;
+  watermark_text?: string;
+  watermark_opacity?: number;
+  watermark_position?: string;
+  page_order?: string;
+  page_number_pos?: string;
+  page_number_format?: string;
+  page_number_start?: number;
+  annotations?: string;
+  target_format?: string;
 }
 
 export interface Job {
@@ -33,20 +44,25 @@ export interface Job {
 }
 
 export const GROUPS: Record<string, string> = {
+  pdf_studio: 'PDF Studio',
   pdf_tools: 'PDF Tools',
+  ai_tools: 'AI Assistant',
   to_pdf: 'To PDF',
   from_pdf: 'From PDF',
   images: 'Images',
 };
 
 export const GROUPS_AR: Record<string, string> = {
+  pdf_studio: 'استوديو PDF',
   pdf_tools: 'أدوات PDF',
+  ai_tools: 'الذكاء الاصطناعي',
   to_pdf: 'إلى PDF',
   from_pdf: 'من PDF',
   images: 'الصور',
 };
 
 export let MAX_MB = 100;
+export let AI_AVAILABLE = true;
 
 const SAMPLE_TOOLS: Tool[] = [
   {
@@ -62,38 +78,38 @@ const SAMPLE_TOOLS: Tool[] = [
     min: 1,
   },
   {
-    slug: 'pdf-merge',
-    title: 'Merge PDFs',
-    ar: 'دمج ملفات PDF',
-    subtitle: 'Combine multiple PDF documents in order',
-    ar_subtitle: 'دمج عدة ملفات PDF في مستند واحد مرتب',
+    slug: 'pdf-organize',
+    title: 'Organize & Rotate PDF',
+    ar: 'ترتيب وتدوير صفحات PDF',
+    subtitle: 'Reorder, rotate, and remove pages visually with live thumbnails',
+    ar_subtitle: 'إعادة ترتيب وتدوير وحذف صفحات PDF عبر معاينة مرئية',
     ext: ['pdf'],
     out: 'pdf',
-    group: 'pdf_tools',
-    multiple: true,
-    min: 2,
-  },
-  {
-    slug: 'word-to-pdf',
-    title: 'Word → PDF',
-    ar: 'Word إلى PDF',
-    subtitle: 'Convert DOC & DOCX documents preserving layout',
-    ar_subtitle: 'تحويل مستندات وورد DOC و DOCX مع الحفاظ على التنسيق',
-    ext: ['doc', 'docx'],
-    out: 'pdf',
-    group: 'to_pdf',
+    group: 'pdf_studio',
     multiple: false,
     min: 1,
   },
   {
-    slug: 'pdf-to-jpg',
-    title: 'PDF → JPG',
-    ar: 'PDF إلى صور JPG',
-    subtitle: 'Render PDF pages as crisp JPG images',
-    ar_subtitle: 'تحويل صفحات PDF إلى صور JPG عالية الجودة',
+    slug: 'ai-pdf-assistant',
+    title: 'AI PDF Assistant',
+    ar: 'مساعد PDF الذكي',
+    subtitle: 'Summarize, ask questions with page citations, extract key data, and translate',
+    ar_subtitle: 'تلخيص المستند وطرح الأسئلة مع أرقام الصفحات واستخراج البيانات والترجمة',
     ext: ['pdf'],
-    out: 'jpg',
-    group: 'from_pdf',
+    out: 'md',
+    group: 'ai_tools',
+    multiple: false,
+    min: 1,
+  },
+  {
+    slug: 'image-converter',
+    title: 'Unified Image Converter',
+    ar: 'محوّل الصور الموحد',
+    subtitle: 'Convert JPG, PNG, WEBP, HEIC, BMP, or SVG to JPG, PNG, or WEBP',
+    ar_subtitle: 'تحويل جميع صيغ الصور إلى JPG أو PNG أو WEBP من شاشة واحدة',
+    ext: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'bmp', 'svg'],
+    out: 'png',
+    group: 'images',
     multiple: false,
     min: 1,
   },
@@ -114,9 +130,12 @@ export async function fetchTools(): Promise<{ tools: Tool[]; live: boolean }> {
       fetch('/api/health').catch(() => null),
     ]);
     if (healthRes && healthRes.ok) {
-      const health = (await healthRes.json()) as { max_upload_mb?: number };
+      const health = (await healthRes.json()) as { max_upload_mb?: number; ai_available?: boolean };
       if (typeof health.max_upload_mb === 'number' && health.max_upload_mb > 0) {
         MAX_MB = health.max_upload_mb;
+      }
+      if (typeof health.ai_available === 'boolean') {
+        AI_AVAILABLE = health.ai_available;
       }
     }
     if (!toolsRes.ok) {
@@ -162,11 +181,30 @@ export function convert(
     const fd = new FormData();
     fd.append('slug', slug);
     files.forEach((f) => fd.append('files', f));
-    if (opts.ranges !== undefined) fd.append('ranges', String(opts.ranges));
-    if (opts.compression !== undefined) fd.append('compression', String(opts.compression));
-    if (opts.quality !== undefined) fd.append('quality', String(opts.quality));
-    if (opts.dpi !== undefined) fd.append('dpi', String(opts.dpi));
-    if (opts.ocr_lang !== undefined) fd.append('ocr_lang', String(opts.ocr_lang));
+    const keys: Array<keyof Opts> = [
+      'ranges',
+      'compression',
+      'quality',
+      'dpi',
+      'ocr_lang',
+      'password',
+      'owner_password',
+      'watermark_text',
+      'watermark_opacity',
+      'watermark_position',
+      'page_order',
+      'page_number_pos',
+      'page_number_format',
+      'page_number_start',
+      'annotations',
+      'target_format',
+    ];
+    for (const k of keys) {
+      const val = opts[k];
+      if (val !== undefined && val !== '') {
+        fd.append(k, String(val));
+      }
+    }
 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/convert');
@@ -226,4 +264,40 @@ export function convert(
 
     xhr.send(fd);
   });
+}
+
+export async function analyzePdfWithAi(params: {
+  file: File;
+  task: 'summarize' | 'qa' | 'extract' | 'translate';
+  question?: string;
+  targetLang?: string;
+  uiLang: 'en' | 'ar';
+  signal?: AbortSignal;
+}): Promise<{ answer: string; pageCount: number; usedVisionFallback: boolean }> {
+  const fd = new FormData();
+  fd.append('file', params.file);
+  fd.append('task', params.task);
+  fd.append('ui_lang', params.uiLang);
+  if (params.question) fd.append('question', params.question);
+  if (params.targetLang) fd.append('target_lang', params.targetLang);
+
+  const res = await fetch('/api/ai/pdf', {
+    method: 'POST',
+    body: fd,
+    signal: params.signal,
+  });
+  const data = (await res.json()) as {
+    detail?: string;
+    answer?: string;
+    pageCount?: number;
+    usedVisionFallback?: boolean;
+  };
+  if (!res.ok) {
+    throw new Error(data.detail || `AI analysis failed (${res.status})`);
+  }
+  return {
+    answer: data.answer || '',
+    pageCount: data.pageCount || 1,
+    usedVisionFallback: Boolean(data.usedVisionFallback),
+  };
 }

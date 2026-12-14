@@ -22,6 +22,17 @@ export interface ConvertOptions {
   quality?: number;
   dpi?: number;
   ocr_lang?: string;
+  password?: string;
+  owner_password?: string;
+  watermark_text?: string;
+  watermark_opacity?: number;
+  watermark_position?: string;
+  page_order?: string;
+  page_number_pos?: string;
+  page_number_format?: string;
+  page_number_start?: number;
+  annotations?: string;
+  target_format?: string;
   signal?: AbortSignal;
 }
 

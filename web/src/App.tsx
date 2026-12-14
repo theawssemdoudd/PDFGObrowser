@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LayoutGrid,
   Files,
@@ -13,8 +13,12 @@ import {
   Plus,
   History,
   FileX,
+  UploadCloud,
+  X,
+  ArrowRight,
 } from 'lucide-react';
 import { fetchTools, fmt, GROUPS, GROUPS_AR, MAX_MB, type Job, type Tool } from './api';
+import { OfflineIndicator, PWAInstallButton } from './pwa';
 import { Btn, Empty, FileIcon, Status, Toaster, cx, toast } from './ui';
 import Workspace from './Workspace';
 
@@ -38,7 +42,7 @@ function useLocal<T>(k: string, d: T) {
   return [v, s] as const;
 }
 
-const ext = (n: string) => n.split('.').pop() || '';
+const ext = (n: string) => n.split('.').pop()?.toLowerCase() || '';
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
 function parseRoute(pathname: string): { view: View; slug: string } {
@@ -65,6 +69,9 @@ export default function App() {
   const [tools, setTools] = useState<Tool[]>([]);
   const [live, setLive] = useState(true);
   const [tool, setTool] = useState<Tool | null>(null);
+  const [seedFiles, setSeedFiles] = useState<File[]>([]);
+  const [initialGroup, setInitialGroup] = useState<string>('all');
+
   const [jobs, setJobs] = useState<Job[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('pdfgo_jobs') || '[]');
@@ -77,7 +84,6 @@ export default function App() {
     matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   );
   const [lang, setLang] = useLocal<'en' | 'ar'>('pdfgo_lang', 'en');
-  const [name, setName] = useLocal('pdfgo_name', 'Guest');
   const [keep, setKeep] = useLocal('pdfgo_keep', true);
   const [defs, setDefs] = useLocal('pdfgo_defs', { compression: 'medium', quality: 90 });
   const isAr = lang === 'ar';
@@ -100,6 +106,7 @@ export default function App() {
       const parsed = parseRoute(window.location.pathname);
       setView(parsed.view);
       setPendingSlug(parsed.slug);
+      setSeedFiles([]);
       if (!parsed.slug) {
         setTool(null);
       } else {
@@ -117,6 +124,36 @@ export default function App() {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.lang = lang;
   }, [lang]);
+
+  // Dynamic SEO title & meta description synchronization
+  useEffect(() => {
+    let pageTitle = isAr
+      ? 'PDFGO — استوديو المستندات وتحويل الملفات'
+      : 'PDFGO — Document, PDF Studio & File Converter';
+    let pageDesc = isAr
+      ? 'حوّل ونظّم وحرّر ووقّع وحلّل ملفات PDF ومستندات أوفيس والصور بسرعة وخصوصية.'
+      : 'Convert, organize, edit, sign, protect, and analyze PDF documents, office files, and images in seconds.';
+
+    if (view === 'tools' && tool) {
+      pageTitle = isAr ? `${tool.ar} — PDFGO` : `${tool.title} — PDFGO`;
+      pageDesc = isAr ? tool.ar_subtitle || tool.subtitle : tool.subtitle;
+    } else if (view === 'tools') {
+      pageTitle = isAr ? 'جميع الأدوات — PDFGO' : 'All Tools — PDFGO';
+    } else if (view === 'files') {
+      pageTitle = isAr ? 'سجل الملفات — PDFGO' : 'Files & History — PDFGO';
+    } else if (view === 'settings') {
+      pageTitle = isAr ? 'الإعدادات — PDFGO' : 'Settings — PDFGO';
+    } else if (view === 'privacy') {
+      pageTitle = isAr ? 'سياسة الخصوصية — PDFGO' : 'Privacy Policy — PDFGO';
+    } else if (view === 'terms') {
+      pageTitle = isAr ? 'شروط الاستخدام — PDFGO' : 'Terms of Use — PDFGO';
+    }
+
+    document.title = pageTitle;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) metaDesc.setAttribute('content', pageDesc);
+  }, [view, tool, isAr]);
+
   useEffect(() => {
     try {
       if (keep) localStorage.setItem('pdfgo_jobs', JSON.stringify(jobs.map(({ url, ...j }) => j)));
@@ -126,9 +163,13 @@ export default function App() {
     }
   }, [jobs, keep]);
 
-  const navigate = (nextView: View, nextSlug = '') => {
+  const navigate = (nextView: View, nextSlug = '', opts?: { files?: File[]; group?: string }) => {
     setView(nextView);
     setPendingSlug(nextSlug);
+    setSeedFiles(opts?.files || []);
+    if (opts?.group) setInitialGroup(opts.group);
+    else if (!nextSlug) setInitialGroup('all');
+
     if (!nextSlug) {
       setTool(null);
     } else {
@@ -138,6 +179,7 @@ export default function App() {
     if (window.location.pathname !== target) {
       window.history.pushState(null, '', target);
     }
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const tn = (t: Tool) => (isAr ? t.ar : t.title);
@@ -146,8 +188,16 @@ export default function App() {
   if (view === 'landing') {
     return (
       <>
-        <Landing tools={tools} lang={lang} setLang={setLang} go={() => navigate('tools')} openLegal={(v) => navigate(v)} />
+        <Landing
+          tools={tools}
+          lang={lang}
+          setLang={setLang}
+          go={(group?: string) => navigate('tools', '', { group })}
+          pickTool={(slug, dropped) => navigate('tools', slug, { files: dropped })}
+          openLegal={(v) => navigate(v)}
+        />
         <Toaster />
+        <OfflineIndicator lang={lang} />
       </>
     );
   }
@@ -156,6 +206,7 @@ export default function App() {
       <>
         <LegalView mode={view} lang={lang} back={() => navigate('landing')} />
         <Toaster />
+        <OfflineIndicator lang={lang} />
       </>
     );
   }
@@ -166,42 +217,57 @@ export default function App() {
     ['settings', isAr ? 'الإعدادات' : 'Settings', Cog],
   ] as const;
 
+  const relatedTools = tool
+    ? tools.filter((t) => t.group === tool.group && t.slug !== tool.slug).slice(0, 4)
+    : [];
+
   return (
     <div className="min-h-screen md:flex">
       <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:border-b-0 md:border-e">
-        <div className="flex items-center justify-between px-4 py-3 md:block md:py-5">
-          <button onClick={() => navigate('landing')} className="text-base font-semibold tracking-tight">
-            PDF<span className="text-accent">GO</span>
-          </button>
-          <nav aria-label={isAr ? 'التنقل الرئيسي' : 'Main'} className="flex gap-1 md:mt-6 md:flex-col">
-            {items.map(([k, l, I]) => (
-              <button
-                key={k}
-                onClick={() => navigate(k)}
-                aria-current={view === k ? 'page' : undefined}
-                className={cx(
-                  'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition',
-                  view === k ? 'bg-hover font-medium' : 'text-muted hover:bg-hover hover:text-fg'
-                )}
-              >
-                <I size={16} />
-                <span className="hidden sm:inline">{l}</span>
-              </button>
-            ))}
-          </nav>
+        <div className="flex items-center justify-between px-4 py-3 md:flex md:h-full md:flex-col md:items-stretch md:justify-between md:py-5">
+          <div>
+            <button onClick={() => navigate('landing')} className="text-base font-semibold tracking-tight whitespace-nowrap shrink-0">
+              PDF<span className="text-accent">GO</span>
+            </button>
+            <nav aria-label={isAr ? 'التنقل الرئيسي' : 'Main'} className="mt-0 flex gap-1 md:mt-6 md:flex-col">
+              {items.map(([k, l, I]) => (
+                <button
+                  key={k}
+                  onClick={() => navigate(k)}
+                  aria-current={view === k ? 'page' : undefined}
+                  className={cx(
+                    'flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-2.5 py-2 text-sm transition',
+                    view === k ? 'bg-hover font-medium' : 'text-muted hover:bg-hover hover:text-fg'
+                  )}
+                >
+                  <I size={16} />
+                  <span className="hidden sm:inline">{l}</span>
+                </button>
+              ))}
+            </nav>
+          </div>
+          <div className="hidden md:flex md:flex-col md:gap-2">
+            <PWAInstallButton lang={lang} compact />
+            <button
+              onClick={() => setLang(isAr ? 'en' : 'ar')}
+              className="rounded-md border border-line px-2.5 py-1.5 text-start text-xs font-medium text-muted hover:bg-hover hover:text-fg"
+            >
+              {isAr ? 'Switch to English' : 'التبديل إلى العربية'}
+            </button>
+          </div>
         </div>
       </aside>
       <main className="min-w-0 flex-1 p-4 md:p-8">
         {!live && (
           <p className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm">
             {isAr
-              ? 'الخادم غير متصل حاليًا — يتم عرض قائمة أدوات تجريبية.'
-              : 'Backend not reachable — showing a sample tool list.'}
+              ? 'الخادم غير متصل حاليًا — يتم عرض قائمة أدوات محدودة.'
+              : 'Backend not reachable — showing a limited tool list.'}
           </p>
         )}
         {view === 'tools' &&
           (tool ? (
-            <>
+            <div className="mx-auto max-w-3xl">
               <button
                 onClick={() => navigate('tools')}
                 className="mb-3 flex items-center gap-1 text-sm text-muted hover:text-fg"
@@ -211,23 +277,49 @@ export default function App() {
               </button>
               <h1 className="mb-1 text-xl font-semibold">{tn(tool)}</h1>
               <p className="mb-6 text-sm text-muted">{isAr && tool.ar_subtitle ? tool.ar_subtitle : tool.subtitle}</p>
-              <Workspace key={tool.slug} tool={tool} defaults={defs} lang={lang} onJob={onJob} />
-            </>
+              <Workspace
+                key={tool.slug}
+                tool={tool}
+                defaults={defs}
+                initialFiles={seedFiles}
+                lang={lang}
+                onJob={onJob}
+              />
+              {relatedTools.length > 0 && (
+                <section className="mt-10 border-t border-line pt-6">
+                  <h2 className="mb-3 text-sm font-medium text-muted">
+                    {isAr ? 'أدوات ذات صلة' : 'Related tools'}
+                  </h2>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {relatedTools.map((rt) => (
+                      <button
+                        key={rt.slug}
+                        onClick={() => navigate('tools', rt.slug)}
+                        className="flex items-center justify-between rounded-lg border border-line bg-surface px-3.5 py-2.5 text-start text-sm transition hover:border-accent/50 hover:bg-hover"
+                      >
+                        <span className="truncate font-medium">{tn(rt)}</span>
+                        <ArrowRight size={14} className="shrink-0 text-muted rtl:rotate-180" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
           ) : (
             <ToolsHome
               tools={tools}
               jobs={jobs}
               tn={tn}
               lang={lang}
+              initialGroup={initialGroup}
               pick={(t) => navigate('tools', t.slug)}
-              name={name}
               go={() => navigate('files')}
             />
           ))}
         {view === 'files' && <FilesView jobs={jobs} setJobs={setJobs} lang={lang} go={() => navigate('tools')} />}
         {view === 'settings' && (
           <SettingsView
-            {...{ theme, setTheme, lang, setLang, name, setName, keep, setKeep, defs, setDefs }}
+            {...{ theme, setTheme, lang, setLang, keep, setKeep, defs, setDefs }}
             clear={() => {
               setJobs([]);
               toast(isAr ? 'تم مسح السجل' : 'History cleared');
@@ -236,6 +328,7 @@ export default function App() {
         )}
       </main>
       <Toaster />
+      <OfflineIndicator lang={lang} />
     </div>
   );
 }
@@ -245,75 +338,75 @@ function ToolsHome({
   jobs,
   tn,
   lang,
+  initialGroup,
   pick,
-  name,
   go,
 }: {
   tools: Tool[];
   jobs: Job[];
   tn: (t: Tool) => string;
   lang: 'en' | 'ar';
+  initialGroup: string;
   pick: (t: Tool) => void;
-  name: string;
   go: () => void;
 }) {
   const isAr = lang === 'ar';
   const [q, setQ] = useState('');
-  const [g, setG] = useState('all');
+  const [g, setG] = useState(initialGroup || 'all');
+
+  useEffect(() => {
+    setG(initialGroup || 'all');
+  }, [initialGroup]);
+
   const groupsMap = isAr ? GROUPS_AR : GROUPS;
   const list = tools.filter(
     (t) =>
       (g === 'all' || t.group === g) &&
       (t.title + t.ar + t.subtitle + (t.ar_subtitle || '') + t.ext.join(' ')).toLowerCase().includes(q.toLowerCase())
   );
-  const done = jobs.filter((j) => j.status === 'done');
-  const today = done.filter((j) => Date.now() - j.at < 864e5).length;
+
   return (
     <div className="mx-auto max-w-5xl">
-      <h1 className="text-xl font-semibold">{isAr ? `مرحبًا، ${name}` : `Welcome, ${name}`}</h1>
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          [isAr ? 'اليوم' : 'Today', today],
-          [isAr ? 'الإجمالي' : 'All time', done.length],
-          [isAr ? 'فاشلة' : 'Failed', jobs.length - done.length],
-          [isAr ? 'حجم المعالجة' : 'Data processed', fmt(done.reduce((a, j) => a + j.size, 0))],
-        ].map(([l, v]) => (
-          <div key={l as string} className="rounded-lg border border-line bg-surface p-3.5">
-            <p className="text-xs text-muted">{l}</p>
-            <p className="mt-1 text-lg font-semibold tabular-nums">{v}</p>
-          </div>
-        ))}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold">{isAr ? 'مساحة عمل PDFGO' : 'PDFGO Workspace'}</h1>
+          <p className="mt-1 text-sm text-muted">
+            {isAr
+              ? 'اختر أداة لتحرير مستندات PDF أو تحويل الملفات والصور أو التحليل بالذكاء الاصطناعي.'
+              : 'Select a tool to edit, convert, protect, or analyze PDFs, office documents, and images.'}
+          </p>
+        </div>
       </div>
-      <p className="mt-2 text-xs text-muted">
-        {isAr
-          ? 'تُعالج الملفات مؤقتًا أثناء الطلب وتُحذف فور إرساله، وتحفظ الإحصاءات محليًا في متصفحك.'
-          : 'Files are processed temporarily for your request and removed immediately afterwards. Stats stay in this browser.'}
-      </p>
-      <div className="mt-8 flex flex-wrap items-center gap-3">
+
+      <div className="mt-6 flex flex-wrap items-center gap-3">
         <div className="relative min-w-52 flex-1">
           <Search size={15} className="absolute start-3 top-2.5 text-muted" />
           <input
             aria-label={isAr ? 'البحث في الأدوات' : 'Search tools'}
-            placeholder={isAr ? 'ابحث عن أداة أو صيغة...' : 'Search tools or formats…'}
+            placeholder={isAr ? 'ابحث عن أداة أو صيغة (مثل pdf, word, sign)...' : 'Search tools or formats (e.g. docx, sign, ocr)…'}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="h-9 w-full rounded-md border border-line bg-surface ps-9 pe-3 text-sm focus-visible:outline-2 focus-visible:outline-accent"
           />
         </div>
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1 rounded-lg bg-hover p-1">
           {[['all', isAr ? 'الكل' : 'All'], ...Object.entries(groupsMap)].map(([k, l]) => (
             <button
               key={k}
               onClick={() => setG(k)}
               aria-pressed={g === k}
-              className={cx('rounded-md px-2.5 py-1.5 text-sm', g === k ? 'bg-fg text-bg' : 'text-muted hover:bg-hover')}
+              className={cx(
+                'whitespace-nowrap shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition',
+                g === k ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg'
+              )}
             >
               {l}
             </button>
           ))}
         </div>
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((t) => (
           <button
             key={t.slug}
@@ -323,11 +416,12 @@ function ToolsHome({
             <FileIcon ext={t.ext[0]} />
             <span className="min-w-0">
               <span className="block text-sm font-medium">{tn(t)}</span>
-              <span className="block text-xs text-muted">{isAr && t.ar_subtitle ? t.ar_subtitle : t.subtitle}</span>
+              <span className="mt-0.5 block text-xs text-muted">{isAr && t.ar_subtitle ? t.ar_subtitle : t.subtitle}</span>
             </span>
           </button>
         ))}
       </div>
+
       {!list.length && (
         <div className="mt-4">
           <Empty
@@ -337,23 +431,20 @@ function ToolsHome({
           />
         </div>
       )}
-      <div className="mt-10 mb-3 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-sm font-medium">
-          <History size={15} />
-          {isAr ? 'الأخيرة' : 'Recent'}
-        </h2>
-        <button onClick={go} className="text-sm text-accent">
-          {isAr ? 'عرض الكل' : 'View all'}
-        </button>
-      </div>
-      {jobs.length ? (
-        <JobList jobs={jobs.slice(0, 5)} lang={lang} />
-      ) : (
-        <Empty
-          icon={History}
-          title={isAr ? 'لا توجد تحويلات بعد' : 'Nothing processed yet'}
-          text={isAr ? 'اختر أداة من الأعلى للبدء.' : 'Pick a tool above to get started.'}
-        />
+
+      {jobs.length > 0 && (
+        <>
+          <div className="mt-10 mb-3 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-medium">
+              <History size={15} />
+              {isAr ? 'آخر العمليات' : 'Recent activity'}
+            </h2>
+            <button onClick={go} className="text-sm text-accent">
+              {isAr ? 'عرض الكل' : 'View all'}
+            </button>
+          </div>
+          <JobList jobs={jobs.slice(0, 5)} lang={lang} />
+        </>
       )}
     </div>
   );
@@ -389,13 +480,13 @@ function JobList({
           <FileIcon ext={ext(j.output || j.input[0])} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm">{j.output || j.input[0]}</p>
-            <p className="truncate text-xs text-muted">
+            <p className="truncate text-xs text-muted tabular-nums">
               {j.tool} · {when(j.at)}
               {j.size ? ` · ${fmt(j.size)}` : ''}
               {j.error ? ` · ${j.error}` : ''}
             </p>
           </div>
-          <Status s={j.status} />
+          <Status s={j.status} lang={lang} />
           {j.url ? (
             <a aria-label={isAr ? 'تحميل' : 'Download'} href={j.url} download={j.output} className="rounded p-1.5 text-muted hover:bg-hover hover:text-fg">
               <Download size={16} />
@@ -553,8 +644,6 @@ function SettingsView(p: {
   setTheme: (t: 'light' | 'dark') => void;
   lang: 'en' | 'ar';
   setLang: (l: 'en' | 'ar') => void;
-  name: string;
-  setName: (n: string) => void;
   keep: boolean;
   setKeep: (k: boolean) => void;
   defs: { compression: string; quality: number };
@@ -567,13 +656,6 @@ function SettingsView(p: {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="text-xl font-semibold">{isAr ? 'الإعدادات' : 'Settings'}</h1>
-      <section className={sec}>
-        <h2 className="mb-3 text-sm font-medium">{isAr ? 'الملف الشخصي' : 'Profile'}</h2>
-        <label className="mb-1.5 block text-xs text-muted" htmlFor="n">
-          {isAr ? 'اسم العرض' : 'Display name'}
-        </label>
-        <input id="n" className={field} value={p.name} onChange={(e) => p.setName(e.target.value)} />
-      </section>
       <section className={sec}>
         <h2 className="mb-3 text-sm font-medium">{isAr ? 'المظهر واللغة' : 'Appearance & language'}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -641,7 +723,7 @@ function SettingsView(p: {
           <span>
             {isAr ? 'مسح السجل المحلي' : 'Clear history'}
             <span className="block text-xs text-muted">
-              {isAr ? 'حذف سجل العمليات والإحصائيات المحفوظة محليًا.' : 'Remove locally saved conversion logs and stats.'}
+              {isAr ? 'حذف سجل العمليات المحفوظة محليًا.' : 'Remove locally saved conversion logs.'}
             </span>
           </span>
           <Btn v="danger" onClick={p.clear}>
@@ -650,6 +732,9 @@ function SettingsView(p: {
           </Btn>
         </div>
       </section>
+      <div className="flex items-center justify-between">
+        <PWAInstallButton lang={p.lang} />
+      </div>
     </div>
   );
 }
@@ -659,77 +744,217 @@ function Landing({
   lang,
   setLang,
   go,
+  pickTool,
   openLegal,
 }: {
   tools: Tool[];
   lang: 'en' | 'ar';
   setLang: (l: 'en' | 'ar') => void;
-  go: () => void;
+  go: (group?: string) => void;
+  pickTool: (slug: string, droppedFiles: File[]) => void;
   openLegal: (v: 'privacy' | 'terms') => void;
 }) {
   const isAr = lang === 'ar';
+  const [dropped, setDropped] = useState<File[]>([]);
+  const [dragOver, setDragOver] = useState(false);
+  const dropInput = useRef<HTMLInputElement>(null);
+
+  const matchedTools = useMemo(() => {
+    if (dropped.length === 0) return [];
+    const firstExt = ext(dropped[0].name);
+    const compatible = tools.filter(
+      (t) =>
+        (t.ext.includes(firstExt) ||
+          ((t.slug === 'images-to-pdf' || t.slug === 'image-converter') && (firstExt === 'tif' || firstExt === 'tiff'))) &&
+        (dropped.length >= t.min || t.multiple)
+    );
+    // Prioritize flagship PDF Studio / AI / Unified Converter tools first
+    const priority = new Map<string, number>([
+      ['pdf-compress', 1],
+      ['pdf-organize', 2],
+      ['pdf-sign', 3],
+      ['ai-pdf-assistant', 4],
+      ['pdf-to-word', 5],
+      ['pdf-to-excel', 6],
+      ['pdf-protect', 7],
+      ['pdf-watermark', 8],
+      ['image-converter', 1],
+      ['images-to-pdf', 2],
+    ]);
+    return compatible
+      .sort((a, b) => (priority.get(a.slug) ?? 50) - (priority.get(b.slug) ?? 50))
+      .slice(0, 8);
+  }, [dropped, tools]);
+
   const faq = isAr
     ? [
         ['هل تُحفظ ملفاتي على الخادم؟', 'تُعالج الملفات مؤقتًا أثناء الطلب لإتمام التحويل وتُحذف الملفات المؤقتة فور انتهاء الطلب أو إلغائه.'],
         ['ما هو الحد الأقصى لحجم الملفات؟', `حتى ${MAX_MB} ميغابايت لكل ملف وبحد أقصى 30 ملفًا في العملية الواحدة.`],
-        ['ما الصيغ المدعومة؟', 'PDF وWord وExcel وPowerPoint والصور (JPG وPNG وWEBP وHEIC وBMP وSVG) والنصوص وHTML وMarkdown وEPUB وغيرها.'],
+        ['ما الميزات المتوفرة في استوديو PDF؟', 'تنظيم الصفحات وتدويرها بصرياً، التوقيع والتعليق وتعبئة النماذج، العلامة المائية، الترقيم، الحماية بكلمة مرور، إصلاح الملفات، المقارنة، ومساعد الذكاء الاصطناعي.'],
       ]
     : [
         ['Are my files stored on the server?', 'Files are held only in temporary server storage while processing your request and removed immediately once the job completes or is cancelled.'],
         ['What is the size limit?', `Up to ${MAX_MB} MB per file and 30 files per job by default (configurable by the host).`],
-        ['Which formats work?', 'PDF, Word, Excel, PowerPoint, images (JPG, PNG, WEBP, HEIC, BMP, SVG), text, HTML, Markdown, EPUB, and more.'],
+        ['What can I do in PDF Studio?', 'Visually reorder, rotate, or delete pages, sign and annotate PDFs, add Arabic/English watermarks and page numbers, password-protect or unlock PDFs, compare two versions, and analyze PDFs with AI.'],
       ];
   const exts = ['PDF', 'DOCX', 'XLSX', 'PPTX', 'JPG', 'PNG', 'WEBP', 'HEIC', 'BMP', 'SVG', 'CSV', 'HTML', 'EPUB'];
+
   return (
     <div>
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-        <span className="font-semibold tracking-tight">
+      <header className="mx-auto flex max-w-5xl items-center justify-between gap-8 px-5 py-4">
+        <span className="text-lg font-semibold tracking-tight whitespace-nowrap shrink-0">
           PDF<span className="text-accent">GO</span>
         </span>
-        <div className="flex items-center gap-2">
+        <nav aria-label={isAr ? 'روابط سريعة' : 'Primary'} className="hidden items-center gap-6 text-sm font-medium text-muted md:flex">
+          <button onClick={() => go('all')} className="whitespace-nowrap shrink-0 hover:text-fg">
+            {isAr ? 'كل الأدوات' : 'Tools'}
+          </button>
+          <button onClick={() => go('pdf_studio')} className="whitespace-nowrap shrink-0 hover:text-fg">
+            {isAr ? 'استوديو PDF' : 'PDF Studio'}
+          </button>
+          <button onClick={() => go('ai_tools')} className="whitespace-nowrap shrink-0 hover:text-fg">
+            {isAr ? 'المساعد الذكي' : 'AI Assistant'}
+          </button>
+          <a href="#faq" className="whitespace-nowrap shrink-0 hover:text-fg">
+            {isAr ? 'الأسئلة' : 'FAQ'}
+          </a>
+        </nav>
+        <div className="flex items-center gap-2 shrink-0">
+          <PWAInstallButton lang={lang} compact />
           <Btn v="ghost" onClick={() => setLang(isAr ? 'en' : 'ar')}>
             {isAr ? 'English' : 'العربية'}
           </Btn>
-          <Btn v="ghost" onClick={go}>
-            {isAr ? 'فتح التطبيق' : 'Open app'}
+          <Btn onClick={() => go('all')}>
+            {isAr ? 'افتح التطبيق' : 'Open app'}
           </Btn>
         </div>
       </header>
-      <section className="mx-auto max-w-5xl px-5 pb-16 pt-16 md:pt-24">
-        <h1 className="max-w-2xl text-4xl font-semibold leading-tight tracking-tight md:text-5xl">
-          {isAr ? 'كل مهام المستندات في مساحة عمل واحدة هادئة.' : 'Every document task, one quiet workspace.'}
+
+      <section className="mx-auto max-w-5xl px-5 pb-14 pt-12 md:pt-20">
+        <h1 className="max-w-2xl text-balance text-4xl font-semibold leading-tight tracking-tight md:text-5xl">
+          {isAr ? 'منصة متكاملة لتحرير وتحويل وتحليل مستندات PDF.' : 'Every document task, one clean PDF studio.'}
         </h1>
-        <p className="mt-5 max-w-xl text-lg text-muted">
+        <p className="mt-4 max-w-xl text-base text-muted md:text-lg">
           {isAr
-            ? `ادمج واضغط وقسّم وحوّل أكثر من ${tools.length || 40} نوعًا من الملفات. اسحب ملفك واختر الأداة وحمّل النتيجة فورًا.`
-            : `Merge, compress, split and convert ${tools.length || 40}+ file types. Drop a file, pick a tool, download the result.`}
+            ? `حرّر ونظّم ووقّع وحلّل بالذكاء الاصطناعي، أو حوّل أكثر من ${tools.length || 50} صيغة مباشرة بدون تسجيل.`
+            : `Edit, organize, sign, protect, analyze with AI, and convert across ${tools.length || 50}+ tools — no sign-up required.`}
         </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Btn className="h-11 px-5" onClick={go}>
-            {isAr ? 'ابدأ المعالجة' : 'Start processing'}
-          </Btn>
-          <a href="#tools">
-            <Btn v="ghost" className="h-11 px-5">
-              {isAr ? 'استعرض الأدوات' : 'Explore tools'}
-            </Btn>
-          </a>
-        </div>
-        <div aria-hidden className="mt-14 rounded-xl border border-line bg-surface p-4 shadow-sm">
-          <div className="rounded-lg border border-dashed border-line py-8 text-center text-sm text-muted">
-            {isAr ? 'أفلت الملفات للضغط' : 'Drop files to compress'}
-          </div>
-          <div className="mt-3 flex items-center gap-3 rounded-md border border-line p-2.5">
-            <FileIcon ext="pdf" />
-            <div className="flex-1">
-              <p className="text-sm">annual-report.pdf</p>
-              <div className="mt-1.5 h-1.5 rounded bg-hover">
-                <div className="h-full w-2/3 rounded bg-accent" />
-              </div>
+
+        {/* Real interactive Smart Dropzone */}
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            if (e.dataTransfer.files?.length) setDropped(Array.from(e.dataTransfer.files).slice(0, 30));
+          }}
+          className={cx(
+            'mt-8 rounded-xl border bg-surface p-5 shadow-sm transition',
+            dragOver ? 'border-accent bg-accent/5' : 'border-line'
+          )}
+        >
+          <input
+            ref={dropInput}
+            type="file"
+            hidden
+            multiple
+            onChange={(e) => {
+              if (e.target.files?.length) setDropped(Array.from(e.target.files).slice(0, 30));
+              e.target.value = '';
+            }}
+          />
+          {dropped.length === 0 ? (
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => dropInput.current?.click()}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && dropInput.current?.click()}
+              className="cursor-pointer rounded-lg border border-dashed border-line px-4 py-10 text-center transition hover:bg-hover"
+            >
+              <UploadCloud className="mx-auto mb-2.5 text-accent" size={26} />
+              <p className="font-medium">
+                {isAr ? 'اسحب أي ملف PDF أو مستند أو صورة هنا للبدء فوراً' : 'Drop any PDF, Office file, or image here to start immediately'}
+              </p>
+              <p className="mt-1 text-sm text-muted">
+                {isAr
+                  ? 'سنعرض لك الأدوات المناسبة لملفك تلقائياً — أو انقر لاختيار ملف'
+                  : 'We detect your file format and suggest compatible tools automatically — or click to browse'}
+              </p>
             </div>
-            <span className="text-xs text-muted">12.4 MB → 3.1 MB</span>
-          </div>
+          ) : (
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <FileIcon ext={ext(dropped[0].name)} />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {dropped.length === 1
+                        ? dropped[0].name
+                        : isAr
+                          ? `${dropped.length} ملفات جاهزة (${dropped[0].name}...)`
+                          : `${dropped.length} files selected (${dropped[0].name}…)`}
+                    </p>
+                    <p className="text-xs text-muted tabular-nums">
+                      {fmt(dropped.reduce((a, f) => a + f.size, 0))} · {ext(dropped[0].name).toUpperCase()}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Btn v="ghost" onClick={() => dropInput.current?.click()}>
+                    {isAr ? 'تغيير' : 'Replace'}
+                  </Btn>
+                  <button
+                    type="button"
+                    aria-label={isAr ? 'إلغاء الملف' : 'Clear file'}
+                    onClick={() => setDropped([])}
+                    className="rounded p-1.5 text-muted hover:bg-hover hover:text-fg"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              </div>
+
+              <p className="mt-3 mb-2 text-xs font-medium text-muted">
+                {isAr ? 'اختر الإجراء المطلوب على ملفك:' : 'Choose what to do with your file:'}
+              </p>
+              {matchedTools.length > 0 ? (
+                <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-4">
+                  {matchedTools.map((mt) => (
+                    <button
+                      key={mt.slug}
+                      onClick={() => pickTool(mt.slug, dropped)}
+                      className="flex items-center justify-between rounded-lg border border-line bg-bg px-3 py-2.5 text-start text-sm font-medium transition hover:border-accent hover:bg-hover"
+                    >
+                      <span className="truncate">{isAr ? mt.ar : mt.title}</span>
+                      <ArrowRight size={14} className="shrink-0 text-accent rtl:rotate-180" />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted">
+                  {isAr
+                    ? 'لم يتم العثور على أداة مطابقة لهذا الامتداد — افتح قائمة الأدوات للاطلاع على الكل.'
+                    : 'No direct tool match for this extension — open the full tools list.'}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Btn className="h-11 px-5" onClick={() => go('pdf_studio')}>
+            {isAr ? 'افتح استوديو PDF' : 'Open PDF Studio'}
+          </Btn>
+          <Btn v="ghost" className="h-11 px-5" onClick={() => go('all')}>
+            {isAr ? 'استعرض جميع الأدوات' : 'Browse all tools'}
+          </Btn>
         </div>
       </section>
+
       <section id="tools" className="border-y border-line bg-surface">
         <div className="mx-auto max-w-5xl px-5 py-10">
           <p className="mb-4 text-sm font-medium">{isAr ? 'الصيغ المدعومة' : 'Supported formats'}</p>
@@ -742,17 +967,18 @@ function Landing({
           </div>
         </div>
       </section>
-      <section className="mx-auto grid max-w-5xl gap-6 px-5 py-16 md:grid-cols-3">
+
+      <section className="mx-auto grid max-w-5xl gap-6 px-5 py-14 md:grid-cols-3">
         {(isAr
           ? [
-              [Zap, 'سريع ومباشر', 'شاشة واحدة من الرفع إلى التحميل بدون تعقيد أو قوائم انتظار.'],
+              [Zap, 'تحرير وتحويل فوري', 'تنظيم الصفحات، التوقيع، العلامة المائية، التشفير، والتحويل دون خطوات معقدة.'],
               [Lock, 'خصوصية مؤقتة', 'تُحذف الملفات المرفوعة والملفات المؤقتة فور انتهاء الطلب أو إلغائه.'],
-              [ShieldCheck, 'نتائج موثوقة', 'تحقق فوري من صحة الملفات والصيغ مع رسائل خطأ واضحة.'],
+              [ShieldCheck, 'تحليل ذكي ودعم عربي', 'تلخيص وترجمة واستخراج البيانات من ملفات PDF مع أرقام الصفحات ودعم RTL.'],
             ]
           : [
-              [Zap, 'Fast by default', 'One screen from upload to download — no queues, no clutter.'],
+              [Zap, 'PDF Studio + Converter', 'Reorder and rotate pages, sign and annotate, watermark, protect, or convert in one place.'],
               [Lock, 'Ephemeral processing', 'Uploaded files and temporary artifacts are deleted immediately after completion or abort.'],
-              [ShieldCheck, 'Predictable', 'Clear limits, validation before upload, and readable errors.'],
+              [ShieldCheck, 'AI & Arabic RTL ready', 'Summarize, extract data, and translate PDFs with page citations and full RTL typography.'],
             ]
         ).map(([I, t, d]) => {
           const Ic = I as typeof Zap;
@@ -765,18 +991,8 @@ function Landing({
           );
         })}
       </section>
-      <section className="mx-auto max-w-5xl px-5 pb-16">
-        <h2 className="mb-6 text-2xl font-semibold tracking-tight">{isAr ? 'الوصول والمجانية' : 'Access'}</h2>
-        <div className="rounded-lg border border-line bg-surface p-5">
-          <h3 className="font-medium">{isAr ? 'مجاني بالكامل — بدون اشتراك' : 'Free Workspace — Open Access'}</h3>
-          <p className="mt-1 text-sm text-muted">
-            {isAr
-              ? `جميع الأدوات (${tools.length || 42} أداة) متاحة مجانًا حتى ${MAX_MB} ميغابايت لكل ملف و30 ملفًا في العملية الواحدة، بدون تسجيل حساب.`
-              : `All ${tools.length || 42} tools are included free with up to ${MAX_MB} MB per file and 30 files per batch — no sign-up required.`}
-          </p>
-        </div>
-      </section>
-      <section className="mx-auto max-w-3xl px-5 pb-20">
+
+      <section id="faq" className="mx-auto max-w-3xl px-5 pb-20">
         <h2 className="mb-4 text-2xl font-semibold tracking-tight">{isAr ? 'الأسئلة الشائعة' : 'FAQ'}</h2>
         {faq.map(([q, a]) => (
           <details key={q} className="border-b border-line py-3">
@@ -785,9 +1001,10 @@ function Landing({
           </details>
         ))}
       </section>
+
       <footer className="border-t border-line py-8 text-center text-xs text-muted">
         © {new Date().getFullYear()} PDFGO ·{' '}
-        <button onClick={go} className="underline">
+        <button onClick={() => go('all')} className="underline">
           {isAr ? 'فتح التطبيق' : 'Open app'}
         </button>{' '}
         ·{' '}
@@ -819,23 +1036,23 @@ function LegalView({ mode, lang, back }: { mode: 'privacy' | 'terms'; lang: 'en'
         {isPrivacy ? (
           isAr ? (
             <>
-              <p>تُستخدم الملفات المرفوعة لغرض تنفيذ التحويل المطلوب فقط. تحتفظ بعض محركات التحويل (مثل Ghostscript وLibreOffice وTesseract) بملفات عمل مؤقتة على القرص أثناء المعالجة، وتُحذف فور انتهاء الطلب أو إلغائه.</p>
+              <p>تُستخدم الملفات المرفوعة لغرض تنفيذ التحويل أو التحليل المطلوب فقط. تحتفظ محركات المعالجة بملفات عمل مؤقتة على القرص أثناء الطلب وتُحذف فور انتهائه أو إلغائه.</p>
               <p>يُحفظ سجل التحويلات وإعدادات السمة واللغة محليًا في متصفحك (localStorage) فقط، ويمكنك مسحه في أي وقت من صفحة الإعدادات.</p>
             </>
           ) : (
             <>
-              <p>Uploaded files are used solely to perform the conversion you request. Temporary working files created during processing by engines such as Ghostscript, LibreOffice, or Tesseract are removed immediately when the request finishes or disconnects.</p>
+              <p>Uploaded files are used solely to perform the conversion or analysis you request. Temporary working files created during processing are removed immediately when the request finishes or disconnects.</p>
               <p>Recent job metadata (file names, tool, and size), theme, and language preferences are stored only in your browser&apos;s localStorage and can be cleared anytime from Settings.</p>
             </>
           )
         ) : isAr ? (
           <>
-            <p>استخدام هذه الخدمة متاح للأغراض القانونية والشخصية والمكتبية. يجب التأكد من امتلاك الصلاحيات اللازمة للمستندات التي تقوم برفعها وتحويلها، ولا تقبل الأداة الملفات المشفرة بكلمة مرور دون فك تشفيرها مسبقًا.</p>
-            <p>تُقدَّم أدوات التحويل كما هي ضمن الحدود التقنية المعلنة ({MAX_MB} ميغابايت لكل ملف و30 ملفًا كحد أقصى للدفعة).</p>
+            <p>استخدام هذه الخدمة متاح للأغراض القانونية والشخصية والمكتبية. يجب التأكد من امتلاك الصلاحيات اللازمة للمستندات التي تقوم برفعها ومعالجتها، ولا تقبل أدوات التحويل الملفات المشفرة دون فك تشفيرها عبر أداة فك القفل أو إدخال كلمة المرور.</p>
+            <p>تُقدَّم أدوات المعالجة ضمن الحدود التقنية المعلنة ({MAX_MB} ميغابايت لكل ملف و30 ملفًا كحد أقصى للدفعة).</p>
           </>
         ) : (
           <>
-            <p>You may use PDFGO for lawful personal and business document workflows. Only upload files you have the right to process. Password-protected or encrypted PDFs must be unlocked before uploading.</p>
+            <p>You may use PDFGO for lawful personal and business document workflows. Only upload files you have the right to process. Encrypted PDFs require unlocking via the Unlock PDF tool before running other conversions.</p>
             <p>Processing is provided within documented limits (up to {MAX_MB} MB per file, up to 30 files per batch, and standard fair-use rate limits).</p>
           </>
         )}

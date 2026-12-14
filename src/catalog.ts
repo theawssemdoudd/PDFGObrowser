@@ -609,5 +609,154 @@ export const CATALOG: ToolSpec[] = [
     "group": "images",
     "multiple": false,
     "min": 1
+  },
+  {
+    "slug": "image-converter",
+    "title": "Unified Image Converter",
+    "ar": "محوّل الصور الموحد",
+    "subtitle": "Convert JPG, PNG, WEBP, HEIC, BMP, or SVG to JPG, PNG, or WEBP",
+    "ar_subtitle": "تحويل جميع صيغ الصور إلى JPG أو PNG أو WEBP من شاشة واحدة",
+    "ext": [
+      "jpg",
+      "jpeg",
+      "png",
+      "webp",
+      "heic",
+      "heif",
+      "bmp",
+      "svg",
+      "tiff",
+      "tif"
+    ],
+    "out": "png",
+    "group": "images",
+    "multiple": false,
+    "min": 1
+  },
+  {
+    "slug": "pdf-organize",
+    "title": "Organize & Rotate PDF",
+    "ar": "ترتيب وتدوير صفحات PDF",
+    "subtitle": "Reorder, rotate, and remove pages visually with live thumbnails",
+    "ar_subtitle": "إعادة ترتيب وتدوير وحذف صفحات PDF عبر معاينة مرئية",
+    "ext": [
+      "pdf"
+    ],
+    "out": "pdf",
+    "group": "pdf_studio",
+    "multiple": false,
+    "min": 1
+  },
+  {
+    "slug": "pdf-sign",
+    "title": "Edit, Sign & Annotate PDF",
+    "ar": "تحرير وتوقيع والتعليق على PDF",
+    "subtitle": "Add signatures, form text, highlights, and whiteout edits directly on pages",
+    "ar_subtitle": "إضافة التوقيع والنصوص وتعبئة النماذج والتظليل مباشرة على صفحات PDF",
+    "ext": [
+      "pdf"
+    ],
+    "out": "pdf",
+    "group": "pdf_studio",
+    "multiple": false,
+    "min": 1
+  },
+  {
+    "slug": "pdf-watermark",
+    "title": "Add Watermark",
+    "ar": "إضافة علامة مائية",
+    "subtitle": "Stamp Arabic or English text watermarks with custom opacity and angle",
+    "ar_subtitle": "إضافة علامة مائية نصية عربية أو إنجليزية بشفافية وموضع مخصص",
+    "ext": [
+      "pdf"
+    ],
+    "out": "pdf",
+    "group": "pdf_studio",
+    "multiple": false,
+    "min": 1
+  },
+  {
+    "slug": "pdf-page-numbers",
+    "title": "Add Page Numbers",
+    "ar": "ترقيم صفحات PDF",
+    "subtitle": "Insert customizable page numbering across your document",
+    "ar_subtitle": "إضافة أرقام الصفحات بتنسيق وموضع مخصص لجميع الصفحات",
+    "ext": [
+      "pdf"
+    ],
+    "out": "pdf",
+    "group": "pdf_studio",
+    "multiple": false,
+    "min": 1
+  },
+  {
+    "slug": "pdf-protect",
+    "title": "Protect PDF (Password)",
+    "ar": "حماية PDF بكلمة مرور",
+    "subtitle": "Encrypt PDF files with a user password",
+    "ar_subtitle": "تشفير ملف PDF وحمايته بكلمة مرور",
+    "ext": [
+      "pdf"
+    ],
+    "out": "pdf",
+    "group": "pdf_studio",
+    "multiple": false,
+    "min": 1
+  },
+  {
+    "slug": "pdf-unlock",
+    "title": "Unlock PDF",
+    "ar": "فك قفل PDF",
+    "subtitle": "Remove password protection using your document password",
+    "ar_subtitle": "إزالة كلمة المرور عن ملف PDF عند توفر كلمة السر",
+    "ext": [
+      "pdf"
+    ],
+    "out": "pdf",
+    "group": "pdf_studio",
+    "multiple": false,
+    "min": 1
+  },
+  {
+    "slug": "pdf-repair",
+    "title": "Repair PDF",
+    "ar": "إصلاح ملف PDF تالف",
+    "subtitle": "Rebuild damaged PDF structure and cross-reference tables",
+    "ar_subtitle": "محاولة إصلاح ملفات PDF التالفة وإعادة بناء هيكلها",
+    "ext": [
+      "pdf"
+    ],
+    "out": "pdf",
+    "group": "pdf_studio",
+    "multiple": false,
+    "min": 1
+  },
+  {
+    "slug": "pdf-compare",
+    "title": "Compare Two PDFs",
+    "ar": "مقارنة ملفَي PDF",
+    "subtitle": "Spot page-by-page text differences between two PDF versions",
+    "ar_subtitle": "مقارنة نسختين من مستند PDF وإبراز الفروقات صفحة بصفحة",
+    "ext": [
+      "pdf"
+    ],
+    "out": "html",
+    "group": "pdf_studio",
+    "multiple": true,
+    "min": 2
+  },
+  {
+    "slug": "ai-pdf-assistant",
+    "title": "AI PDF Assistant",
+    "ar": "مساعد PDF الذكي",
+    "subtitle": "Summarize, ask questions with page citations, extract key data, and translate",
+    "ar_subtitle": "تلخيص المستند وطرح الأسئلة مع أرقام الصفحات واستخراج البيانات والترجمة",
+    "ext": [
+      "pdf"
+    ],
+    "out": "md",
+    "group": "ai_tools",
+    "multiple": false,
+    "min": 1
   }
 ];
