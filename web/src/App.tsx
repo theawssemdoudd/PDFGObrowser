@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   LayoutGrid,
   Files,
@@ -23,7 +23,7 @@ import { OfflineIndicator, PWAInstallButton } from './pwa';
 import { Btn, Empty, FileIcon, Status, Toaster, cx, toast } from './ui';
 import Workspace from './Workspace';
 
-type View = 'landing' | 'tools' | 'files' | 'settings' | 'privacy' | 'terms';
+type View = 'landing' | 'tools' | 'files' | 'settings' | 'privacy' | 'terms' | 'notFound';
 
 function useLocal<T>(k: string, d: T) {
   const [v, s] = useState<T>(() => {
@@ -46,21 +46,53 @@ function useLocal<T>(k: string, d: T) {
 const ext = (n: string) => n.split('.').pop()?.toLowerCase() || '';
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
-function parseRoute(pathname: string): { view: View; slug: string } {
-  const toolMatch = pathname.match(/^\/tools\/([^/]+)\/?$/);
-  if (toolMatch?.[1]) return { view: 'tools', slug: toolMatch[1] };
-  if (pathname === '/tools') return { view: 'tools', slug: '' };
-  if (pathname === '/files') return { view: 'files', slug: '' };
-  if (pathname === '/settings') return { view: 'settings', slug: '' };
-  if (pathname === '/privacy') return { view: 'privacy', slug: '' };
-  if (pathname === '/terms') return { view: 'terms', slug: '' };
-  return { view: 'landing', slug: '' };
+function parseRoute(rawPathname: string): { view: View; slug: string; routeLang: 'en' | 'ar' } {
+  const clean = rawPathname.length > 1 && rawPathname.endsWith('/') ? rawPathname.slice(0, -1) : rawPathname;
+  const isArRoute = clean === '/ar' || clean.startsWith('/ar/');
+  const routeLang: 'en' | 'ar' = isArRoute ? 'ar' : 'en';
+  const pathname = isArRoute ? (clean === '/ar' ? '/' : clean.slice(3)) : clean || '/';
+
+  if (pathname === '/') return { view: 'landing', slug: '', routeLang };
+  const toolMatch = pathname.match(/^\/tools\/([^/]+)$/);
+  if (toolMatch?.[1]) return { view: 'tools', slug: toolMatch[1], routeLang };
+  if (pathname === '/tools') return { view: 'tools', slug: '', routeLang };
+  if (pathname === '/files') return { view: 'files', slug: '', routeLang };
+  if (pathname === '/settings') return { view: 'settings', slug: '', routeLang };
+  if (pathname === '/privacy') return { view: 'privacy', slug: '', routeLang };
+  if (pathname === '/terms') return { view: 'terms', slug: '', routeLang };
+  return { view: 'notFound', slug: '', routeLang };
 }
 
-function routePath(view: View, slug = ''): string {
-  if (view === 'tools' && slug) return `/tools/${slug}`;
-  if (view === 'landing') return '/';
-  return `/${view}`;
+function routePath(view: View, slug = '', lang: 'en' | 'ar' = 'en'): string {
+  const prefix = lang === 'ar' ? '/ar' : '';
+  if (view === 'tools' && slug) return `${prefix}/tools/${slug}`;
+  if (view === 'landing' || view === 'notFound') return prefix || '/';
+  return `${prefix}/${view}`;
+}
+
+function spaClick(action: () => void) {
+  return (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+      e.preventDefault();
+      action();
+    }
+  };
+}
+
+function upsertHeadLink(rel: string, attrs: Record<string, string>) {
+  const selector = Object.entries(attrs)
+    .filter(([k]) => k !== 'href')
+    .map(([k, v]) => `[${k}="${v}"]`)
+    .join('');
+  let el = document.head.querySelector(`link[rel="${rel}"]${selector}`) as HTMLLinkElement | null;
+  if (!el) {
+    el = document.createElement('link');
+    el.rel = rel;
+    document.head.appendChild(el);
+  }
+  for (const [k, v] of Object.entries(attrs)) {
+    el.setAttribute(k, v);
+  }
 }
 
 export default function App() {
@@ -84,10 +116,18 @@ export default function App() {
     'pdfgo_theme',
     matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   );
-  const [lang, setLang] = useLocal<'en' | 'ar'>('pdfgo_lang', 'en');
+  const [lang, setLang] = useState<'en' | 'ar'>(initialRoute.routeLang);
   const [keep, setKeep] = useLocal('pdfgo_keep', true);
   const [defs, setDefs] = useLocal('pdfgo_defs', { compression: 'medium', quality: 90 });
   const isAr = lang === 'ar';
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('pdfgo_lang', JSON.stringify(lang));
+    } catch {
+      /* storage unavailable */
+    }
+  }, [lang]);
 
   useEffect(() => {
     fetchTools().then((r) => {
@@ -99,7 +139,12 @@ export default function App() {
   useEffect(() => {
     if (!pendingSlug || !tools.length) return;
     const matched = tools.find((item) => item.slug === pendingSlug);
-    setTool(matched || null);
+    if (matched) {
+      setTool(matched);
+    } else {
+      setTool(null);
+      setView('notFound');
+    }
   }, [pendingSlug, tools]);
 
   useEffect(() => {
@@ -107,6 +152,7 @@ export default function App() {
       const parsed = parseRoute(window.location.pathname);
       setView(parsed.view);
       setPendingSlug(parsed.slug);
+      setLang(parsed.routeLang);
       setSeedFiles([]);
       if (!parsed.slug) {
         setTool(null);
@@ -126,34 +172,63 @@ export default function App() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  // Dynamic SEO title & meta description synchronization
+  // Dynamic SEO title, description, canonical, hreflang, and robots synchronization
   useEffect(() => {
+    const toolCount = tools.length || 52;
     let pageTitle = isAr
-      ? 'PDFGO — استوديو المستندات وتحويل الملفات'
-      : 'PDFGO — Document, PDF Studio & File Converter';
+      ? 'PDFGO — استوديو PDF وتحويل المستندات والصور أونلاين مجاناً'
+      : 'PDFGO — Free PDF Studio, Document & File Converter Online';
     let pageDesc = isAr
-      ? 'حوّل ونظّم وحرّر ووقّع وحلّل ملفات PDF ومستندات أوفيس والصور بسرعة وخصوصية.'
-      : 'Convert, organize, edit, sign, protect, and analyze PDF documents, office files, and images in seconds.';
+      ? `منصة PDFGO تضم ${toolCount} أداة مجانية لتحويل PDF إلى Word وExcel، دمج وضغط وتوقيع وترتيب صفحات PDF بالعربية بدون تسجيل.`
+      : `Edit, organize, sign, compress, protect, analyze with AI, and convert across ${toolCount} free PDF, Office, and image tools online.`;
+    let robots = 'index,follow';
 
     if (view === 'tools' && tool) {
-      pageTitle = isAr ? `${tool.ar} — PDFGO` : `${tool.title} — PDFGO`;
+      pageTitle = isAr ? `${tool.ar} أونلاين مجاناً — PDFGO` : `${tool.title} Online Free — PDFGO`;
       pageDesc = isAr ? tool.ar_subtitle || tool.subtitle : tool.subtitle;
     } else if (view === 'tools') {
-      pageTitle = isAr ? 'جميع الأدوات — PDFGO' : 'All Tools — PDFGO';
+      pageTitle = isAr ? `جميع أدوات PDFGO (${toolCount} أداة)` : `All ${toolCount} PDFGO Tools — PDF Studio & Converters`;
     } else if (view === 'files') {
       pageTitle = isAr ? 'سجل الملفات — PDFGO' : 'Files & History — PDFGO';
+      robots = 'noindex,nofollow';
     } else if (view === 'settings') {
       pageTitle = isAr ? 'الإعدادات — PDFGO' : 'Settings — PDFGO';
+      robots = 'noindex,nofollow';
     } else if (view === 'privacy') {
       pageTitle = isAr ? 'سياسة الخصوصية — PDFGO' : 'Privacy Policy — PDFGO';
     } else if (view === 'terms') {
       pageTitle = isAr ? 'شروط الاستخدام — PDFGO' : 'Terms of Use — PDFGO';
+    } else if (view === 'notFound') {
+      pageTitle = isAr ? 'الصفحة غير موجودة (404) — PDFGO' : 'Page Not Found (404) — PDFGO';
+      robots = 'noindex,nofollow';
     }
 
     document.title = pageTitle;
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) metaDesc.setAttribute('content', pageDesc);
-  }, [view, tool, isAr]);
+    const setMeta = (sel: string, attrName: string, val: string) => {
+      const el = document.querySelector(sel);
+      if (el) el.setAttribute(attrName, val);
+    };
+    setMeta('meta[name="description"]', 'content', pageDesc);
+    setMeta('meta[name="robots"]', 'content', robots);
+    setMeta('meta[property="og:title"]', 'content', pageTitle);
+    setMeta('meta[property="og:description"]', 'content', pageDesc);
+    setMeta('meta[name="twitter:title"]', 'content', pageTitle);
+    setMeta('meta[name="twitter:description"]', 'content', pageDesc);
+
+    const origin = window.location.origin;
+    const canonicalPath = routePath(view, tool?.slug || '', lang);
+    const canonicalHref = view === 'notFound' ? `${origin}${window.location.pathname}` : `${origin}${canonicalPath}`;
+    setMeta('meta[property="og:url"]', 'content', canonicalHref);
+
+    if (view !== 'notFound' && robots === 'index,follow') {
+      const enHref = `${origin}${routePath(view, tool?.slug || '', 'en')}`;
+      const arHref = `${origin}${routePath(view, tool?.slug || '', 'ar')}`;
+      upsertHeadLink('canonical', { href: canonicalHref });
+      upsertHeadLink('alternate', { hreflang: 'en', href: enHref });
+      upsertHeadLink('alternate', { hreflang: 'ar', href: arHref });
+      upsertHeadLink('alternate', { hreflang: 'x-default', href: enHref });
+    }
+  }, [view, tool, isAr, lang, tools.length]);
 
   useEffect(() => {
     try {
@@ -164,7 +239,9 @@ export default function App() {
     }
   }, [jobs, keep]);
 
-  const navigate = (nextView: View, nextSlug = '', opts?: { files?: File[]; group?: string }) => {
+  const navigate = (nextView: View, nextSlug = '', opts?: { files?: File[]; group?: string; lang?: 'en' | 'ar' }) => {
+    const nextLang = opts?.lang || lang;
+    if (opts?.lang && opts.lang !== lang) setLang(opts.lang);
     setView(nextView);
     setPendingSlug(nextSlug);
     setSeedFiles(opts?.files || []);
@@ -176,11 +253,15 @@ export default function App() {
     } else {
       setTool(tools.find((item) => item.slug === nextSlug) || null);
     }
-    const target = routePath(nextView, nextSlug);
+    const target = routePath(nextView, nextSlug, nextLang);
     if (window.location.pathname !== target) {
       window.history.pushState(null, '', target);
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const switchLang = (nextLang: 'en' | 'ar') => {
+    navigate(view === 'notFound' ? 'landing' : view, tool?.slug || pendingSlug, { lang: nextLang });
   };
 
   const tn = (t: Tool) => (isAr ? t.ar : t.title);
@@ -192,7 +273,7 @@ export default function App() {
         <Landing
           tools={tools}
           lang={lang}
-          setLang={setLang}
+          setLang={switchLang}
           go={(group?: string) => navigate('tools', '', { group })}
           pickTool={(slug, dropped) => navigate('tools', slug, { files: dropped })}
           openLegal={(v) => navigate(v)}
@@ -206,6 +287,42 @@ export default function App() {
     return (
       <>
         <LegalView mode={view} lang={lang} back={() => navigate('landing')} />
+        <Toaster />
+        <OfflineIndicator lang={lang} />
+      </>
+    );
+  }
+  if (view === 'notFound') {
+    return (
+      <>
+        <div className="mx-auto max-w-2xl px-5 py-20 text-center">
+          <p className="text-sm font-medium text-accent">404</p>
+          <h1 className="mt-2 text-2xl font-semibold">
+            {isAr ? 'الصفحة غير موجودة' : 'Page not found'}
+          </h1>
+          <p className="mt-2 text-sm text-muted">
+            {isAr
+              ? 'تعذر العثور على الصفحة أو الأداة المطلوبة.'
+              : 'The requested page or tool could not be found.'}
+          </p>
+          <div className="mt-6 flex justify-center gap-3">
+            <a
+              href={routePath('landing', '', lang)}
+              onClick={spaClick(() => navigate('landing'))}
+              className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-white hover:opacity-90"
+            >
+              {isAr ? 'العودة للرئيسية' : 'Back to home'}
+            </a>
+            <a
+              href={routePath('tools', '', lang)}
+              onClick={spaClick(() => navigate('tools'))}
+              className="inline-flex h-9 items-center rounded-md border border-line px-4 text-sm font-medium hover:bg-hover"
+            >
+              {isAr ? 'كل الأدوات' : 'Browse tools'}
+            </a>
+          </div>
+          <AdSection lang={lang} />
+        </div>
         <Toaster />
         <OfflineIndicator lang={lang} />
       </>
@@ -227,14 +344,19 @@ export default function App() {
       <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:border-b-0 md:border-e">
         <div className="flex items-center justify-between px-4 py-3 md:flex md:h-full md:flex-col md:items-stretch md:justify-between md:py-5">
           <div>
-            <button onClick={() => navigate('landing')} className="text-base font-semibold tracking-tight whitespace-nowrap shrink-0">
+            <a
+              href={routePath('landing', '', lang)}
+              onClick={spaClick(() => navigate('landing'))}
+              className="text-base font-semibold tracking-tight whitespace-nowrap shrink-0"
+            >
               PDF<span className="text-accent">GO</span>
-            </button>
+            </a>
             <nav aria-label={isAr ? 'التنقل الرئيسي' : 'Main'} className="mt-0 flex gap-1 md:mt-6 md:flex-col">
               {items.map(([k, l, I]) => (
-                <button
+                <a
                   key={k}
-                  onClick={() => navigate(k)}
+                  href={routePath(k, '', lang)}
+                  onClick={spaClick(() => navigate(k))}
                   aria-current={view === k ? 'page' : undefined}
                   className={cx(
                     'flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-2.5 py-2 text-sm transition',
@@ -243,18 +365,19 @@ export default function App() {
                 >
                   <I size={16} />
                   <span className="hidden sm:inline">{l}</span>
-                </button>
+                </a>
               ))}
             </nav>
           </div>
           <div className="hidden md:flex md:flex-col md:gap-2">
             <PWAInstallButton lang={lang} compact />
-            <button
-              onClick={() => setLang(isAr ? 'en' : 'ar')}
+            <a
+              href={routePath(view, tool?.slug || pendingSlug, isAr ? 'en' : 'ar')}
+              onClick={spaClick(() => switchLang(isAr ? 'en' : 'ar'))}
               className="rounded-md border border-line px-2.5 py-1.5 text-start text-xs font-medium text-muted hover:bg-hover hover:text-fg"
             >
               {isAr ? 'Switch to English' : 'التبديل إلى العربية'}
-            </button>
+            </a>
           </div>
         </div>
       </aside>
@@ -269,13 +392,14 @@ export default function App() {
         {view === 'tools' &&
           (tool ? (
             <div className="mx-auto max-w-3xl">
-              <button
-                onClick={() => navigate('tools')}
-                className="mb-3 flex items-center gap-1 text-sm text-muted hover:text-fg"
+              <a
+                href={routePath('tools', '', lang)}
+                onClick={spaClick(() => navigate('tools'))}
+                className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-fg"
               >
                 <ArrowLeft size={14} className="rtl:rotate-180" />
                 {isAr ? 'كل الأدوات' : 'All tools'}
-              </button>
+              </a>
               <h1 className="mb-1 text-xl font-semibold">{tn(tool)}</h1>
               <p className="mb-6 text-sm text-muted">{isAr && tool.ar_subtitle ? tool.ar_subtitle : tool.subtitle}</p>
               <Workspace
@@ -293,14 +417,15 @@ export default function App() {
                   </h2>
                   <div className="grid gap-2.5 sm:grid-cols-2">
                     {relatedTools.map((rt) => (
-                      <button
+                      <a
                         key={rt.slug}
-                        onClick={() => navigate('tools', rt.slug)}
+                        href={routePath('tools', rt.slug, lang)}
+                        onClick={spaClick(() => navigate('tools', rt.slug))}
                         className="flex items-center justify-between rounded-lg border border-line bg-surface px-3.5 py-2.5 text-start text-sm transition hover:border-accent/50 hover:bg-hover"
                       >
                         <span className="truncate font-medium">{tn(rt)}</span>
                         <ArrowRight size={14} className="shrink-0 text-muted rtl:rotate-180" />
-                      </button>
+                      </a>
                     ))}
                   </div>
                 </section>
@@ -320,7 +445,7 @@ export default function App() {
         {view === 'files' && <FilesView jobs={jobs} setJobs={setJobs} lang={lang} go={() => navigate('tools')} />}
         {view === 'settings' && (
           <SettingsView
-            {...{ theme, setTheme, lang, setLang, keep, setKeep, defs, setDefs }}
+            {...{ theme, setTheme, lang, setLang: switchLang, keep, setKeep, defs, setDefs }}
             clear={() => {
               setJobs([]);
               toast(isAr ? 'تم مسح السجل' : 'History cleared');
@@ -410,9 +535,10 @@ function ToolsHome({
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((t) => (
-          <button
+          <a
             key={t.slug}
-            onClick={() => pick(t)}
+            href={routePath('tools', t.slug, lang)}
+            onClick={spaClick(() => pick(t))}
             className="flex items-start gap-3 rounded-lg border border-line bg-surface p-3.5 text-start transition hover:border-accent/50 hover:bg-hover"
           >
             <FileIcon ext={t.ext[0]} />
@@ -420,7 +546,7 @@ function ToolsHome({
               <span className="block text-sm font-medium">{tn(t)}</span>
               <span className="mt-0.5 block text-xs text-muted">{isAr && t.ar_subtitle ? t.ar_subtitle : t.subtitle}</span>
             </span>
-          </button>
+          </a>
         ))}
       </div>
 
@@ -804,31 +930,42 @@ function Landing({
   return (
     <div>
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-8 px-5 py-4">
-        <span className="text-lg font-semibold tracking-tight whitespace-nowrap shrink-0">
+        <a
+          href={routePath('landing', '', lang)}
+          className="text-lg font-semibold tracking-tight whitespace-nowrap shrink-0"
+        >
           PDF<span className="text-accent">GO</span>
-        </span>
+        </a>
         <nav aria-label={isAr ? 'روابط سريعة' : 'Primary'} className="hidden items-center gap-6 text-sm font-medium text-muted md:flex">
-          <button onClick={() => go('all')} className="whitespace-nowrap shrink-0 hover:text-fg">
+          <a href={routePath('tools', '', lang)} onClick={spaClick(() => go('all'))} className="whitespace-nowrap shrink-0 hover:text-fg">
             {isAr ? 'كل الأدوات' : 'Tools'}
-          </button>
-          <button onClick={() => go('pdf_studio')} className="whitespace-nowrap shrink-0 hover:text-fg">
+          </a>
+          <a href={routePath('tools', '', lang)} onClick={spaClick(() => go('pdf_studio'))} className="whitespace-nowrap shrink-0 hover:text-fg">
             {isAr ? 'استوديو PDF' : 'PDF Studio'}
-          </button>
-          <button onClick={() => go('ai_tools')} className="whitespace-nowrap shrink-0 hover:text-fg">
+          </a>
+          <a href={routePath('tools', 'ai-pdf-assistant', lang)} onClick={spaClick(() => pickTool('ai-pdf-assistant', []))} className="whitespace-nowrap shrink-0 hover:text-fg">
             {isAr ? 'المساعد الذكي' : 'AI Assistant'}
-          </button>
+          </a>
           <a href="#faq" className="whitespace-nowrap shrink-0 hover:text-fg">
             {isAr ? 'الأسئلة' : 'FAQ'}
           </a>
         </nav>
         <div className="flex items-center gap-2 shrink-0">
           <PWAInstallButton lang={lang} compact />
-          <Btn v="ghost" onClick={() => setLang(isAr ? 'en' : 'ar')}>
+          <a
+            href={routePath('landing', '', isAr ? 'en' : 'ar')}
+            onClick={spaClick(() => setLang(isAr ? 'en' : 'ar'))}
+            className="inline-flex h-9 items-center justify-center rounded-md border border-line px-3 text-sm font-medium hover:bg-hover whitespace-nowrap shrink-0"
+          >
             {isAr ? 'English' : 'العربية'}
-          </Btn>
-          <Btn onClick={() => go('all')}>
+          </a>
+          <a
+            href={routePath('tools', '', lang)}
+            onClick={spaClick(() => go('all'))}
+            className="inline-flex h-9 items-center justify-center rounded-md bg-accent px-3.5 text-sm font-medium text-white hover:opacity-90 whitespace-nowrap shrink-0"
+          >
             {isAr ? 'افتح التطبيق' : 'Open app'}
-          </Btn>
+          </a>
         </div>
       </header>
 
@@ -994,6 +1131,36 @@ function Landing({
         })}
       </section>
 
+      {tools.length > 0 && (
+        <section className="mx-auto max-w-5xl px-5 pb-14">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold tracking-tight">
+              {isAr ? `دليل أدوات PDFGO (${tools.length} أداة)` : `All ${tools.length} PDFGO Tools`}
+            </h2>
+            <a
+              href={routePath('tools', '', lang)}
+              onClick={spaClick(() => go('all'))}
+              className="text-sm font-medium text-accent hover:underline"
+            >
+              {isAr ? 'عرض مساحة العمل' : 'Open workspace'}
+            </a>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {tools.map((t) => (
+              <a
+                key={t.slug}
+                href={routePath('tools', t.slug, lang)}
+                onClick={spaClick(() => pickTool(t.slug, []))}
+                className="flex items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium transition hover:border-accent/50 hover:bg-hover"
+              >
+                <span className="truncate">{isAr ? t.ar : t.title}</span>
+                <ArrowRight size={13} className="shrink-0 text-muted rtl:rotate-180" />
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section id="faq" className="mx-auto max-w-3xl px-5 pb-20">
         <h2 className="mb-4 text-2xl font-semibold tracking-tight">{isAr ? 'الأسئلة الشائعة' : 'FAQ'}</h2>
         {faq.map(([q, a]) => (
@@ -1010,17 +1177,21 @@ function Landing({
 
       <footer className="border-t border-line py-8 text-center text-xs text-muted">
         © {new Date().getFullYear()} PDFGO ·{' '}
-        <button onClick={() => go('all')} className="underline">
+        <a href={routePath('tools', '', lang)} onClick={spaClick(() => go('all'))} className="underline">
           {isAr ? 'فتح التطبيق' : 'Open app'}
-        </button>{' '}
+        </a>{' '}
         ·{' '}
-        <button onClick={() => openLegal('privacy')} className="underline">
+        <a href={routePath('privacy', '', lang)} onClick={spaClick(() => openLegal('privacy'))} className="underline">
           {isAr ? 'الخصوصية' : 'Privacy'}
-        </button>{' '}
+        </a>{' '}
         ·{' '}
-        <button onClick={() => openLegal('terms')} className="underline">
+        <a href={routePath('terms', '', lang)} onClick={spaClick(() => openLegal('terms'))} className="underline">
           {isAr ? 'الشروط' : 'Terms'}
-        </button>
+        </a>{' '}
+        ·{' '}
+        <a href={routePath('landing', '', isAr ? 'en' : 'ar')} onClick={spaClick(() => setLang(isAr ? 'en' : 'ar'))} className="underline">
+          {isAr ? 'English' : 'العربية'}
+        </a>
       </footer>
     </div>
   );

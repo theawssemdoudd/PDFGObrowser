@@ -9,6 +9,13 @@ import multer from 'multer';
 import { CATALOG } from './src/catalog.js';
 import { runAiPdfAssistant, type AiPdfTask } from './src/ai.js';
 import { ClientError, convertFiles, findBinary } from './src/converter.js';
+import {
+  buildLlmsTxt,
+  buildRobotsTxt,
+  buildSitemapXml,
+  renderSeoHtml,
+  resolveSeoBaseUrl,
+} from './src/seo-render.js';
 import type { StagedFile } from './src/types.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -84,38 +91,37 @@ app.get('/docs', (_req: Request, res: Response) => {
 });
 
 function resolveBaseUrl(req: Request): string {
-  const configured = process.env.APP_URL?.trim().replace(/\/+$/, '');
-  if (configured) return configured;
   const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'https';
   const host = req.get('host') || `localhost:${PORT}`;
-  return `${proto}://${host}`;
+  return resolveSeoBaseUrl(`${proto}://${host}`);
 }
 
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (
+    (req.method === 'GET' || req.method === 'HEAD') &&
+    req.path.length > 1 &&
+    req.path.endsWith('/') &&
+    !req.path.startsWith('/api/')
+  ) {
+    const clean = req.path.replace(/\/+$/, '') || '/';
+    const qsIdx = req.originalUrl.indexOf('?');
+    const qs = qsIdx >= 0 ? req.originalUrl.slice(qsIdx) : '';
+    res.redirect(301, `${clean}${qs}`);
+    return;
+  }
+  next();
+});
+
 app.get('/robots.txt', (req: Request, res: Response) => {
-  const base = resolveBaseUrl(req);
-  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${base}/sitemap.xml\n`);
+  res.type('text/plain').send(buildRobotsTxt(resolveBaseUrl(req)));
 });
 
 app.get('/sitemap.xml', (req: Request, res: Response) => {
-  const base = resolveBaseUrl(req);
-  const escapeXml = (s: string) =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const staticPaths = ['/', '/tools', '/privacy', '/terms'];
-  const urls = [
-    ...staticPaths.map((p) => ({ loc: `${base}${p}`, prio: p === '/' ? '1.0' : '0.8' })),
-    ...CATALOG.map((t) => ({ loc: `${base}/tools/${t.slug}`, prio: '0.9' })),
-  ];
-  const entries = urls
-    .map(
-      (u) =>
-        `<url><loc>${escapeXml(u.loc)}</loc><xhtml:link rel="alternate" hreflang="en" href="${escapeXml(u.loc)}"/><xhtml:link rel="alternate" hreflang="ar" href="${escapeXml(u.loc)}?lang=ar"/><xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(u.loc)}"/><changefreq>weekly</changefreq><priority>${u.prio}</priority></url>`
-    )
-    .join('');
-  res
-    .type('application/xml')
-    .send(
-      `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${entries}</urlset>`
-    );
+  res.type('application/xml').send(buildSitemapXml(resolveBaseUrl(req)));
+});
+
+app.get('/llms.txt', (req: Request, res: Response) => {
+  res.type('text/plain; charset=utf-8').send(buildLlmsTxt(resolveBaseUrl(req)));
 });
 
 app.get('/api/health', async (_req: Request, res: Response) => {
@@ -329,56 +335,28 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
   next(err);
 });
 
-function escAttr(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function injectToolSeo(baseHtml: string, req: Request, spec: (typeof CATALOG)[number]): string {
-  const base = resolveBaseUrl(req);
-  const canonical = `${base}/tools/${spec.slug}`;
-  const isAr = req.query.lang === 'ar';
-  const title = isAr ? `${spec.ar} — PDFGO` : `${spec.title} — PDFGO`;
-  const desc = isAr ? spec.ar_subtitle || spec.subtitle : spec.subtitle;
-  const ldJson = JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: `${spec.title} — PDFGO`,
-    applicationCategory: 'UtilitiesApplication',
-    operatingSystem: 'All',
-    description: desc,
-    url: canonical,
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-  });
-  return baseHtml
-    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escAttr(title)}</title>`)
-    .replace(
-      /<meta\s+name="description"[\s\S]*?\/?>/i,
-      `<meta name="description" content="${escAttr(desc)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"[\s\S]*?\/?>/i,
-      `<meta property="og:title" content="${escAttr(title)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"[\s\S]*?\/?>/i,
-      `<meta property="og:description" content="${escAttr(desc)}" />`
-    )
-    .replace(
-      /<\/head>/i,
-      `<link rel="canonical" href="${escAttr(canonical)}" />\n<link rel="alternate" hreflang="en" href="${escAttr(canonical)}" />\n<link rel="alternate" hreflang="ar" href="${escAttr(canonical)}?lang=ar" />\n<link rel="alternate" hreflang="x-default" href="${escAttr(canonical)}" />\n<script type="application/ld+json">${ldJson}</script>\n</head>`
-    );
+function isPageHtmlRequest(req: Request): boolean {
+  if (req.method !== 'GET') return false;
+  const p = req.path;
+  if (
+    p.startsWith('/api/') ||
+    p.startsWith('/@') ||
+    p.startsWith('/src/') ||
+    p.startsWith('/node_modules/') ||
+    p.startsWith('/assets/') ||
+    p.startsWith('/workbox-') ||
+    p === '/sw.js' ||
+    p === '/manifest.webmanifest' ||
+    p === '/registerSW.js'
+  ) {
+    return false;
+  }
+  const lastSegment = p.split('/').pop() || '';
+  if (lastSegment.includes('.')) return false;
+  return true;
 }
 
 async function mountFrontendAndListen() {
-  app.get('/tools/:slug', (req: Request, res: Response, next: NextFunction) => {
-    const exists = CATALOG.some((item) => item.slug === req.params.slug);
-    if (!exists) {
-      res.status(404).type('text/plain').send('Tool not found');
-      return;
-    }
-    next();
-  });
-
   if (IS_DEV) {
     const { createServer } = await import('vite');
     const vite = await createServer({
@@ -387,17 +365,26 @@ async function mountFrontendAndListen() {
       appType: 'spa',
     });
     const devIndexPath = path.join(ROOT, 'web', 'index.html');
-    app.get('/tools/:slug', async (req: Request, res: Response, next: NextFunction) => {
+    app.use(async (req: Request, res: Response, next: NextFunction) => {
+      if (!isPageHtmlRequest(req)) {
+        next();
+        return;
+      }
       try {
-        const spec = CATALOG.find((item) => item.slug === req.params.slug);
-        if (!spec || !fsSync.existsSync(devIndexPath)) {
+        if (!fsSync.existsSync(devIndexPath)) {
           next();
           return;
         }
         const raw = await fs.readFile(devIndexPath, 'utf-8');
-        const injected = injectToolSeo(raw, req, spec);
-        const transformed = await vite.transformIndexHtml(req.originalUrl, injected);
-        res.status(200).type('html').send(transformed);
+        const rendered = renderSeoHtml(raw, {
+          pathname: req.path,
+          baseUrl: resolveBaseUrl(req),
+        });
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rendered.html);
+        if (rendered.robots.startsWith('noindex')) {
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        }
+        res.status(rendered.statusCode).type('html').send(transformed);
       } catch (err) {
         next(err);
       }
@@ -409,17 +396,35 @@ async function mountFrontendAndListen() {
       ? fsSync.readFileSync(path.join(staticRoot, 'index.html'), 'utf-8')
       : '';
 
-    app.use(express.static(staticRoot));
-    app.get('/tools/:slug', (req: Request, res: Response) => {
-      const spec = CATALOG.find((item) => item.slug === req.params.slug);
-      if (!spec || !baseHtml) {
-        res.sendFile(path.join(staticRoot, 'index.html'));
+    app.use(
+      express.static(staticRoot, {
+        index: false,
+        redirect: false,
+        setHeaders(res, filePath) {
+          const normalized = filePath.replace(/\\/g, '/');
+          if (
+            normalized.includes('/assets/') ||
+            /\/(og-image\.png|icon\.svg|apple-touch-icon\.png|pwa-.*\.png)$/.test(normalized)
+          ) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      })
+    );
+
+    app.get(/.*/, (req: Request, res: Response, next: NextFunction) => {
+      if (!isPageHtmlRequest(req) || !baseHtml) {
+        next();
         return;
       }
-      res.type('html').send(injectToolSeo(baseHtml, req, spec));
-    });
-    app.get(['/', '/tools', '/files', '/settings', '/privacy', '/terms'], (_req: Request, res: Response) => {
-      res.sendFile(path.join(staticRoot, 'index.html'));
+      const rendered = renderSeoHtml(baseHtml, {
+        pathname: req.path,
+        baseUrl: resolveBaseUrl(req),
+      });
+      if (rendered.robots.startsWith('noindex')) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      }
+      res.status(rendered.statusCode).type('html').send(rendered.html);
     });
   }
 
