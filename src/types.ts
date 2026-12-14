@@ -33,6 +33,7 @@ export interface ConvertOptions {
   page_number_start?: number;
   annotations?: string;
   target_format?: string;
+  image_edits?: string;
   signal?: AbortSignal;
 }
 

@@ -507,6 +507,20 @@ async function normalizeImageForSharp(
   return { buffer: file.data, isSvg: false };
 }
 
+export async function prepareImageForAi(
+  buffer: Buffer,
+  filename: string,
+  signal?: AbortSignal
+): Promise<{ data: Buffer; mimeType: string }> {
+  const sharp = await loadSharp();
+  const normalized = await normalizeImageForSharp({ name: filename, data: buffer }, 150, signal);
+  const pipeline = normalized.isSvg
+    ? sharp(normalized.buffer, { density: 150 }).resize({ width: 1200, withoutEnlargement: true })
+    : sharp(normalized.buffer).rotate().resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true });
+  const jpegBuf = await pipeline.flatten({ background: '#ffffff' }).jpeg({ quality: 82 }).toBuffer();
+  return { data: jpegBuf, mimeType: 'image/jpeg' };
+}
+
 async function textToPdf(text: string): Promise<Buffer> {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   const { default: fontkit } = await import('@pdf-lib/fontkit');
@@ -1134,6 +1148,272 @@ export async function convertFiles(
     } catch (err) {
       if (err instanceof ClientError || (err instanceof Error && err.name === 'AbortError')) throw err;
       throw new ClientError(422, `Image conversion failed for ${first.name}. Ensure the file is a valid image.`);
+    }
+  }
+
+  if (slug === 'image-enhance-edit') {
+    const sharp = await loadSharp();
+    const requestedTarget = String(opts.target_format || '').toLowerCase();
+    const targetFmt =
+      requestedTarget === 'jpg' || requestedTarget === 'webp' || requestedTarget === 'png'
+        ? requestedTarget
+        : 'png';
+
+    interface ImageEditPayload {
+      autoEnhance?: boolean;
+      preset?: 'none' | 'clarity' | 'lowlight' | 'vivid';
+      denoise?: boolean;
+      upscale?: number;
+      brightness?: number;
+      contrast?: number;
+      saturation?: number;
+      hue?: number;
+      sharpen?: number;
+      blur?: number;
+      filter?: 'none' | 'grayscale' | 'sepia' | 'warm' | 'cool' | 'vivid';
+      rotate?: number;
+      flipH?: boolean;
+      flipV?: boolean;
+      crop?: { xPct?: number; yPct?: number; wPct?: number; hPct?: number } | null;
+      resizeWidth?: number;
+      resizeHeight?: number;
+      overlayDataUrl?: string;
+    }
+
+    let edits: ImageEditPayload = {};
+    if (opts.image_edits) {
+      try {
+        const parsed = JSON.parse(opts.image_edits) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          edits = parsed as ImageEditPayload;
+        }
+      } catch {
+        throw new ClientError(400, 'Invalid image edit instructions.');
+      }
+    }
+
+    const clampNum = (v: unknown, min: number, max: number, fallback = 0) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+    };
+
+    try {
+      const normalized = await normalizeImageForSharp(first, 150, signal);
+      const base = normalized.isSvg
+        ? sharp(normalized.buffer, { density: 150 }).resize({ width: 1800, withoutEnlargement: true })
+        : sharp(normalized.buffer).rotate();
+
+      const oriented = await base.png().toBuffer({ resolveWithObject: true });
+      checkAborted(signal);
+
+      // 1. Geometric transforms (rotate / flip)
+      let geo = sharp(oriented.data);
+      const rot = (((Number(edits.rotate) || 0) % 360) + 360) % 360;
+      if (rot === 90 || rot === 180 || rot === 270) {
+        geo = geo.rotate(rot);
+      }
+      if (edits.flipV) geo = geo.flip();
+      if (edits.flipH) geo = geo.flop();
+
+      const geoRes = await geo.png().toBuffer({ resolveWithObject: true });
+      let currBuf = geoRes.data;
+      let currW = geoRes.info.width;
+      let currH = geoRes.info.height;
+      checkAborted(signal);
+
+      // 2. Crop (percentage coordinates on rotated/flipped frame)
+      if (edits.crop && typeof edits.crop === 'object') {
+        const xPct = clampNum(edits.crop.xPct, 0, 0.98, 0);
+        const yPct = clampNum(edits.crop.yPct, 0, 0.98, 0);
+        const wPct = clampNum(edits.crop.wPct, 0.02, 1 - xPct, 1 - xPct);
+        const hPct = clampNum(edits.crop.hPct, 0.02, 1 - yPct, 1 - yPct);
+        if (xPct > 0.002 || yPct > 0.002 || wPct < 0.998 || hPct < 0.998) {
+          const left = Math.min(currW - 1, Math.max(0, Math.round(xPct * currW)));
+          const top = Math.min(currH - 1, Math.max(0, Math.round(yPct * currH)));
+          const width = Math.min(currW - left, Math.max(1, Math.round(wPct * currW)));
+          const height = Math.min(currH - top, Math.max(1, Math.round(hPct * currH)));
+          const cropped = await sharp(currBuf)
+            .extract({ left, top, width, height })
+            .png()
+            .toBuffer({ resolveWithObject: true });
+          currBuf = cropped.data;
+          currW = cropped.info.width;
+          currH = cropped.info.height;
+        }
+      }
+      checkAborted(signal);
+
+      // 3. Resize or AI Lanczos3 Upscale
+      const reqW = Number(edits.resizeWidth);
+      const reqH = Number(edits.resizeHeight);
+      const hasCustomSize = (Number.isFinite(reqW) && reqW > 0) || (Number.isFinite(reqH) && reqH > 0);
+      if (hasCustomSize) {
+        const targetW = Number.isFinite(reqW) && reqW > 0 ? Math.min(8000, Math.max(1, Math.round(reqW))) : undefined;
+        const targetH = Number.isFinite(reqH) && reqH > 0 ? Math.min(8000, Math.max(1, Math.round(reqH))) : undefined;
+        const resized = await sharp(currBuf)
+          .resize({
+            width: targetW,
+            height: targetH,
+            fit: targetW && targetH ? 'fill' : 'inside',
+            kernel: sharp.kernel.lanczos3,
+          })
+          .png()
+          .toBuffer({ resolveWithObject: true });
+        currBuf = resized.data;
+        currW = resized.info.width;
+        currH = resized.info.height;
+      } else if (edits.upscale === 1.5 || edits.upscale === 2) {
+        const targetW = Math.min(8000, Math.max(1, Math.round(currW * edits.upscale)));
+        const targetH = Math.min(8000, Math.max(1, Math.round(currH * edits.upscale)));
+        const upscaled = await sharp(currBuf)
+          .resize({
+            width: targetW,
+            height: targetH,
+            fit: 'fill',
+            kernel: sharp.kernel.lanczos3,
+          })
+          .png()
+          .toBuffer({ resolveWithObject: true });
+        currBuf = upscaled.data;
+        currW = upscaled.info.width;
+        currH = upscaled.info.height;
+      }
+      checkAborted(signal);
+
+      // 4. Denoise, Auto-Enhance, Tone & Color Filters
+      let img = sharp(currBuf);
+      if (edits.denoise) {
+        img = img.median(3);
+      }
+
+      let brightnessVal = clampNum(edits.brightness, -50, 50, 0);
+      let contrastVal = clampNum(edits.contrast, -50, 50, 0);
+      let satVal = clampNum(edits.saturation, -100, 100, 0);
+      const hueVal = clampNum(edits.hue, -180, 180, 0);
+      let sharpenVal = clampNum(edits.sharpen, 0, 100, 0);
+      const blurVal = clampNum(edits.blur, 0, 20, 0);
+      let autoEnhance = Boolean(edits.autoEnhance);
+
+      // Apply preset defaults only if numeric sliders are neutral (for direct API callers)
+      if (
+        edits.preset &&
+        edits.preset !== 'none' &&
+        brightnessVal === 0 &&
+        contrastVal === 0 &&
+        satVal === 0 &&
+        sharpenVal === 0
+      ) {
+        if (edits.preset === 'clarity') {
+          autoEnhance = true;
+          contrastVal = 18;
+          sharpenVal = 45;
+        } else if (edits.preset === 'lowlight') {
+          autoEnhance = true;
+          brightnessVal = 22;
+          contrastVal = 12;
+          sharpenVal = 18;
+        } else if (edits.preset === 'vivid') {
+          autoEnhance = true;
+          contrastVal = 14;
+          satVal = 28;
+          sharpenVal = 24;
+        }
+      }
+
+      if (autoEnhance) {
+        img = img.normalize();
+        if (sharpenVal === 0) sharpenVal = 20;
+      }
+
+      const filter = edits.filter || 'none';
+      if (filter === 'grayscale') {
+        img = img.grayscale();
+      } else if (filter === 'sepia') {
+        img = img.recomb([
+          [0.393, 0.769, 0.189],
+          [0.349, 0.686, 0.168],
+          [0.272, 0.534, 0.131],
+        ]);
+      } else if (filter === 'warm') {
+        img = img.recomb([
+          [1.08, 0, 0],
+          [0, 1.01, 0],
+          [0, 0, 0.9],
+        ]);
+      } else if (filter === 'cool') {
+        img = img.recomb([
+          [0.92, 0, 0],
+          [0, 1.0, 0],
+          [0, 0, 1.12],
+        ]);
+      } else if (filter === 'vivid') {
+        img = img.modulate({ saturation: 1.32 }).linear(1.08, -10);
+      }
+
+      if (brightnessVal !== 0 || satVal !== 0 || hueVal !== 0) {
+        img = img.modulate({
+          brightness: Math.max(0.25, 1 + brightnessVal / 100),
+          saturation: Math.max(0, 1 + satVal / 100),
+          hue: hueVal,
+        });
+      }
+
+      if (contrastVal !== 0) {
+        const cMult = Math.max(0.3, 1 + contrastVal / 60);
+        const offset = 128 * (1 - cMult);
+        img = img.linear(cMult, offset);
+      }
+
+      if (sharpenVal > 0) {
+        img = img.sharpen({
+          sigma: 0.6 + (sharpenVal / 100) * 1.8,
+          m1: 0.5,
+          m2: 1.5 + (sharpenVal / 100) * 2.5,
+        });
+      }
+
+      if (blurVal >= 0.3) {
+        img = img.blur(blurVal);
+      }
+
+      currBuf = await img.png().toBuffer();
+      checkAborted(signal);
+
+      // 5. Composite drawing/text overlay if provided
+      if (typeof edits.overlayDataUrl === 'string' && edits.overlayDataUrl.startsWith('data:image/png;base64,')) {
+        const b64 = edits.overlayDataUrl.slice('data:image/png;base64,'.length);
+        if (/^[A-Za-z0-9+/=]+$/.test(b64) && b64.length <= 20 * 1024 * 1024) {
+          const overlayRaw = Buffer.from(b64, 'base64');
+          const overlayResized = await sharp(overlayRaw)
+            .resize(currW, currH, { fit: 'fill' })
+            .png()
+            .toBuffer();
+          currBuf = await sharp(currBuf)
+            .composite([{ input: overlayResized, top: 0, left: 0 }])
+            .png()
+            .toBuffer();
+        }
+      }
+      checkAborted(signal);
+
+      let out: Buffer;
+      if (targetFmt === 'jpg') {
+        out = await sharp(currBuf).flatten({ background: '#ffffff' }).jpeg({ quality, mozjpeg: true }).toBuffer();
+      } else if (targetFmt === 'webp') {
+        out = await sharp(currBuf).webp({ quality }).toBuffer();
+      } else {
+        out = await sharp(currBuf).png().toBuffer();
+      }
+
+      return {
+        data: out,
+        filename: `${stem}_enhanced.${targetFmt}`,
+        mimeType: targetFmt === 'jpg' ? 'image/jpeg' : `image/${targetFmt}`,
+        note: `${currW} × ${currH} px · ${targetFmt.toUpperCase()}`,
+      };
+    } catch (err) {
+      if (err instanceof ClientError || (err instanceof Error && err.name === 'AbortError')) throw err;
+      throw new ClientError(422, `Image enhancement failed for ${first.name}. Ensure the file is a valid image.`);
     }
   }
 

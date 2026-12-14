@@ -634,6 +634,28 @@ export const CATALOG: ToolSpec[] = [
     "min": 1
   },
   {
+    "slug": "image-enhance-edit",
+    "title": "Enhance & Edit Image (AI)",
+    "ar": "تحسين وتعديل الصور بالذكاء الاصطناعي",
+    "subtitle": "Smart auto-enhance, 2x upscale, denoise, crop, rotate, color adjust, and draw or add text",
+    "ar_subtitle": "تحسين وضوح الصور وتكبيرها وتقليل التشويش مع القص والتدوير وتعديل الألوان والكتابة والرسم عليها",
+    "ext": [
+      "jpg",
+      "jpeg",
+      "png",
+      "webp",
+      "heic",
+      "heif",
+      "bmp",
+      "tiff",
+      "tif"
+    ],
+    "out": "png",
+    "group": "images",
+    "multiple": false,
+    "min": 1
+  },
+  {
     "slug": "pdf-organize",
     "title": "Organize & Rotate PDF",
     "ar": "ترتيب وتدوير صفحات PDF",

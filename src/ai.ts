@@ -1,5 +1,5 @@
-import { GoogleGenAI } from '@google/genai';
-import { ClientError, extractPdfPagesText } from './converter.js';
+import { GoogleGenAI, Type } from '@google/genai';
+import { ClientError, extractPdfPagesText, prepareImageForAi } from './converter.js';
 
 export type AiPdfTask = 'summarize' | 'qa' | 'extract' | 'translate';
 
@@ -145,5 +145,132 @@ export async function runAiPdfAssistant(req: AiPdfRequest): Promise<AiPdfRespons
       throw new ClientError(429, 'AI rate limit reached. Please wait a moment and try again.');
     }
     throw new ClientError(502, 'AI analysis failed due to an upstream model error.');
+  }
+}
+
+export interface AiImageTuneRequest {
+  imageBuffer: Buffer;
+  filename: string;
+  uiLang?: 'en' | 'ar';
+  signal?: AbortSignal;
+}
+
+export interface AiImageTuneResponse {
+  autoEnhance: boolean;
+  denoise: boolean;
+  upscale: 1 | 1.5 | 2;
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  sharpen: number;
+  filter: 'none' | 'vivid' | 'warm' | 'cool' | 'grayscale' | 'sepia';
+  summary: string;
+}
+
+const VALID_FILTERS = new Set(['none', 'vivid', 'warm', 'cool', 'grayscale', 'sepia']);
+
+export async function runAiImageTune(req: AiImageTuneRequest): Promise<AiImageTuneResponse> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new ClientError(
+      503,
+      req.uiLang === 'ar'
+        ? 'ميزة الضبط الذكي عبر Gemini تتطلب إضافة GEMINI_API_KEY في الإعدادات (Settings > Secrets). يمكنك الاستمرار في استخدام التحسين التلقائي وأدوات التعديل المحلية فوراً.'
+        : 'AI Smart Tune requires GEMINI_API_KEY in Settings > Secrets. Local Auto-Enhance and all editing tools work immediately without a key.'
+    );
+  }
+
+  let prepared: { data: Buffer; mimeType: string };
+  try {
+    prepared = await prepareImageForAi(req.imageBuffer, req.filename, req.signal);
+  } catch (err) {
+    if (err instanceof ClientError) throw err;
+    throw new ClientError(422, `${req.filename}: could not decode image for AI analysis.`);
+  }
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+
+  const isAr = req.uiLang === 'ar';
+  const prompt = isAr
+    ? 'حلل جودة هذه الصورة (الإضاءة، التباين، التشبع اللوني، الضوضاء/التحبب، والحدة) واقترح قيماً متوازنة واحترافية لتحسينها دون مبالغة. اكتب حقل summary بجملة واحدة موجزة باللغة العربية تشرح ما تم تحسينه.'
+    : 'Analyze this photo or document image for exposure, contrast, color balance, grain/noise, and sharpness. Recommend balanced, natural image enhancement parameters. Write summary as a single concise English sentence explaining the improvement.';
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: {
+        parts: [
+          {
+            inlineData: {
+              mimeType: prepared.mimeType,
+              data: prepared.data.toString('base64'),
+            },
+          },
+          { text: prompt },
+        ],
+      },
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            autoEnhance: { type: Type.BOOLEAN },
+            denoise: { type: Type.BOOLEAN },
+            upscale: { type: Type.NUMBER },
+            brightness: { type: Type.INTEGER },
+            contrast: { type: Type.INTEGER },
+            saturation: { type: Type.INTEGER },
+            sharpen: { type: Type.INTEGER },
+            filter: { type: Type.STRING },
+            summary: { type: Type.STRING },
+          },
+          required: ['autoEnhance', 'denoise', 'upscale', 'brightness', 'contrast', 'saturation', 'sharpen', 'filter', 'summary'],
+        },
+      },
+    });
+
+    const raw = (response.text || '').trim();
+    if (!raw) {
+      throw new ClientError(502, 'AI image analyzer returned an empty response.');
+    }
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const clamp = (v: unknown, min: number, max: number) => {
+      const n = Math.round(Number(v) || 0);
+      return Math.max(min, Math.min(max, n));
+    };
+    const rawUpscale = Number(parsed.upscale);
+    const upscale: 1 | 1.5 | 2 = rawUpscale >= 1.8 ? 2 : rawUpscale >= 1.3 ? 1.5 : 1;
+    const rawFilter = String(parsed.filter || 'none').toLowerCase();
+    const filter = (VALID_FILTERS.has(rawFilter) ? rawFilter : 'none') as AiImageTuneResponse['filter'];
+
+    return {
+      autoEnhance: Boolean(parsed.autoEnhance),
+      denoise: Boolean(parsed.denoise),
+      upscale,
+      brightness: clamp(parsed.brightness, -35, 35),
+      contrast: clamp(parsed.contrast, -30, 40),
+      saturation: clamp(parsed.saturation, -40, 50),
+      sharpen: clamp(parsed.sharpen, 0, 80),
+      filter,
+      summary: String(parsed.summary || '').trim().slice(0, 220) || (isAr ? 'تم ضبط الإضاءة والحدة تلقائياً.' : 'Balanced exposure, contrast, and crispness.'),
+    };
+  } catch (err) {
+    if (err instanceof ClientError) throw err;
+    const msg = err instanceof Error ? err.message : String(err);
+    const lower = msg.toLowerCase();
+    if (lower.includes('api_key') || lower.includes('permission_denied') || lower.includes('403')) {
+      throw new ClientError(503, 'AI API key is invalid or unauthorized. Please check GEMINI_API_KEY in Settings > Secrets.');
+    }
+    if (lower.includes('resource_exhausted') || lower.includes('429')) {
+      throw new ClientError(429, 'AI rate limit reached. Please wait a moment and try again.');
+    }
+    throw new ClientError(502, 'AI image analysis failed due to an upstream model error.');
   }
 }

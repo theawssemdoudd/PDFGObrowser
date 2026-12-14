@@ -15,6 +15,7 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { convert, fmt, MAX_MB, type Job, type Opts, type Tool } from './api';
+import ImageStudio from './ImageStudio';
 import { AiPdfPanel, PdfOrganizeEditor, PdfSignAnnotateEditor, renderPdfThumbs } from './PdfStudio';
 import { Btn, FileIcon, cx, toast } from './ui';
 
@@ -23,6 +24,7 @@ const extOf = (n: string) => n.split('.').pop()?.toLowerCase() || '';
 const IMG = ['jpg', 'jpeg', 'png', 'webp'];
 const IMAGE_CONVERTER_SLUGS = new Set([
   'image-converter',
+  'image-enhance-edit',
   'png-to-jpg',
   'webp-to-jpg',
   'heic-to-jpg',
@@ -84,6 +86,7 @@ export default function Workspace({
       ...saved,
       page_order: '',
       annotations: '',
+      image_edits: '',
     };
   });
 
@@ -97,9 +100,9 @@ export default function Workspace({
     (k: keyof Opts, v: string | number) => {
       setOpts((o) => {
         const next = { ...o, [k]: v };
-        if (k !== 'password' && k !== 'page_order' && k !== 'annotations') {
+        if (k !== 'password' && k !== 'page_order' && k !== 'annotations' && k !== 'image_edits') {
           try {
-            const { password: _p, page_order: _po, annotations: _an, ...persistable } = next;
+            const { password: _p, page_order: _po, annotations: _an, image_edits: _ie, ...persistable } = next;
             localStorage.setItem(`pdfgo_opts_${tool.slug}`, JSON.stringify(persistable));
           } catch {
             // ignore storage errors
@@ -113,6 +116,7 @@ export default function Workspace({
 
   const setPageOrder = useCallback((val: string) => set('page_order', val), [set]);
   const setAnnotations = useCallback((val: string) => set('annotations', val), [set]);
+  const setImageEdits = useCallback((val: string) => set('image_edits', val), [set]);
 
   useEffect(() => {
     if (initialFiles && initialFiles.length > 0) {
@@ -500,6 +504,10 @@ export default function Workspace({
 
       {s === 'pdf-sign' && files[0] && !problems[0] && (
         <PdfSignAnnotateEditor file={files[0]} lang={lang} onChange={setAnnotations} />
+      )}
+
+      {s === 'image-enhance-edit' && files[0] && !problems[0] && (
+        <ImageStudio file={files[0]} lang={lang} onChange={setImageEdits} />
       )}
 
       {s !== 'pdf-organize' && s !== 'pdf-sign' && (

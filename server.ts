@@ -7,7 +7,7 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import multer from 'multer';
 import { CATALOG } from './src/catalog.js';
-import { runAiPdfAssistant, type AiPdfTask } from './src/ai.js';
+import { runAiImageTune, runAiPdfAssistant, type AiPdfTask } from './src/ai.js';
 import { ClientError, convertFiles, findBinary } from './src/converter.js';
 import {
   buildLlmsTxt,
@@ -216,6 +216,7 @@ app.post('/api/convert', convertLimiter, upload.array('files', 30), async (req: 
       page_number_start: req.body?.page_number_start !== undefined ? Number(req.body.page_number_start) : undefined,
       annotations: req.body?.annotations !== undefined ? String(req.body.annotations) : undefined,
       target_format: req.body?.target_format !== undefined ? String(req.body.target_format) : undefined,
+      image_edits: req.body?.image_edits !== undefined ? String(req.body.image_edits) : undefined,
       signal: abortCtl.signal,
     });
 
@@ -306,6 +307,58 @@ app.post('/api/ai/pdf', convertLimiter, upload.single('file'), async (req: Reque
     }
     console.error('[PDFGO AI error]', err);
     res.status(500).json({ detail: 'AI PDF analysis failed unexpectedly.' });
+  } finally {
+    res.off('close', onClose);
+    if (file?.path) {
+      await fs.rm(file.path, { force: true }).catch(() => {});
+    }
+  }
+});
+
+app.post('/api/ai/image-tune', convertLimiter, upload.single('file'), async (req: Request, res: Response) => {
+  const file = req.file;
+  const abortCtl = new AbortController();
+  const onClose = () => {
+    if (!res.writableEnded) abortCtl.abort();
+  };
+  res.on('close', onClose);
+
+  try {
+    if (!file) {
+      res.status(400).json({ detail: 'Upload an image file to analyze.' });
+      return;
+    }
+    if (file.size === 0) {
+      throw new ClientError(400, `${file.originalname}: file is empty.`);
+    }
+    const ext = path.extname(file.originalname || '').toLowerCase().replace(/^\./, '');
+    const allowedImg = new Set(['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'bmp', 'tiff', 'tif', 'svg']);
+    if (!allowedImg.has(ext)) {
+      throw new ClientError(415, `Unsupported image format: .${ext || '(none)'}`);
+    }
+
+    const imageBuffer = await fs.readFile(file.path);
+    const out = await runAiImageTune({
+      imageBuffer,
+      filename: file.originalname || 'image.png',
+      uiLang: req.body?.ui_lang === 'ar' ? 'ar' : 'en',
+      signal: abortCtl.signal,
+    });
+
+    if (abortCtl.signal.aborted || res.writableEnded) return;
+    res.json(out);
+  } catch (err) {
+    if (res.headersSent) return;
+    if (err instanceof ClientError) {
+      res.status(err.statusCode).json({ detail: err.message });
+      return;
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      res.status(499).json({ detail: 'Request cancelled.' });
+      return;
+    }
+    console.error('[PDFGO AI image-tune error]', err);
+    res.status(500).json({ detail: 'AI image analysis failed unexpectedly.' });
   } finally {
     res.off('close', onClose);
     if (file?.path) {

@@ -28,6 +28,7 @@ export interface Opts {
   page_number_start?: number;
   annotations?: string;
   target_format?: string;
+  image_edits?: string;
 }
 
 export interface Job {
@@ -108,6 +109,18 @@ const SAMPLE_TOOLS: Tool[] = [
     subtitle: 'Convert JPG, PNG, WEBP, HEIC, BMP, or SVG to JPG, PNG, or WEBP',
     ar_subtitle: 'تحويل جميع صيغ الصور إلى JPG أو PNG أو WEBP من شاشة واحدة',
     ext: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'bmp', 'svg'],
+    out: 'png',
+    group: 'images',
+    multiple: false,
+    min: 1,
+  },
+  {
+    slug: 'image-enhance-edit',
+    title: 'Enhance & Edit Image (AI)',
+    ar: 'تحسين وتعديل الصور بالذكاء الاصطناعي',
+    subtitle: 'AI auto-enhance, upscale, denoise, crop, rotate, color filters, and draw/text editor',
+    ar_subtitle: 'تحسين تلقائي ذكي ورفع الدقة وإزالة التشويش مع قص وتدوير وفلاتر ورسم ونصوص',
+    ext: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'bmp', 'tiff', 'tif'],
     out: 'png',
     group: 'images',
     multiple: false,
@@ -198,6 +211,7 @@ export function convert(
       'page_number_start',
       'annotations',
       'target_format',
+      'image_edits',
     ];
     for (const k of keys) {
       const val = opts[k];
@@ -299,5 +313,48 @@ export async function analyzePdfWithAi(params: {
     answer: data.answer || '',
     pageCount: data.pageCount || 1,
     usedVisionFallback: Boolean(data.usedVisionFallback),
+  };
+}
+
+export interface AiImageTuneResult {
+  autoEnhance: boolean;
+  denoise: boolean;
+  upscale: 1 | 1.5 | 2;
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  sharpen: number;
+  filter: 'none' | 'vivid' | 'warm' | 'cool' | 'grayscale' | 'sepia';
+  summary: string;
+}
+
+export async function tuneImageWithAi(params: {
+  file: File;
+  uiLang: 'en' | 'ar';
+  signal?: AbortSignal;
+}): Promise<AiImageTuneResult> {
+  const fd = new FormData();
+  fd.append('file', params.file);
+  fd.append('ui_lang', params.uiLang);
+
+  const res = await fetch('/api/ai/image-tune', {
+    method: 'POST',
+    body: fd,
+    signal: params.signal,
+  });
+  const data = (await res.json()) as Partial<AiImageTuneResult> & { detail?: string };
+  if (!res.ok) {
+    throw new Error(data.detail || `AI image analysis failed (${res.status})`);
+  }
+  return {
+    autoEnhance: Boolean(data.autoEnhance),
+    denoise: Boolean(data.denoise),
+    upscale: data.upscale === 2 ? 2 : data.upscale === 1.5 ? 1.5 : 1,
+    brightness: Number(data.brightness) || 0,
+    contrast: Number(data.contrast) || 0,
+    saturation: Number(data.saturation) || 0,
+    sharpen: Number(data.sharpen) || 0,
+    filter: (data.filter as AiImageTuneResult['filter']) || 'none',
+    summary: data.summary || '',
   };
 }

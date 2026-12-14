@@ -906,8 +906,9 @@ function Landing({
       ['pdf-to-excel', 6],
       ['pdf-protect', 7],
       ['pdf-watermark', 8],
-      ['image-converter', 1],
-      ['images-to-pdf', 2],
+      ['image-enhance-edit', 1],
+      ['image-converter', 2],
+      ['images-to-pdf', 3],
     ]);
     return compatible
       .sort((a, b) => (priority.get(a.slug) ?? 50) - (priority.get(b.slug) ?? 50))

@@ -244,6 +244,30 @@ const TOOL_OVERRIDES: Record<string, ToolOverride> = {
       keywords: ['تحويل pdf الى pdf/a', 'ارشفة pdf', 'pdfa عربي'],
     },
   },
+  'image-enhance-edit': {
+    en: {
+      title: 'Enhance & Edit Images Online Free (AI Auto-Tune) — PDFGO',
+      description: 'Enhance image clarity, upscale 2x, denoise, crop, rotate, adjust brightness/contrast/colors, and draw or add text online free.',
+      h1: 'Enhance Image Quality & Edit Photos Online Free',
+      intro: 'Automatically improve photo clarity, contrast, and sharpness, upscale resolution 2x with Lanczos3, apply filters, crop, rotate, or add text and drawings in one clean studio.',
+      keywords: ['enhance image quality online', 'ai image enhancer', 'online photo editor', 'upscale image free', 'crop and adjust image'],
+      faqs: [
+        { q: 'Can I enhance and edit photos without creating an account?', a: 'Yes. Upload JPG, PNG, WEBP, HEIC, or BMP images, adjust colors, crop, rotate, or run 1-click Auto Enhance and export immediately with no watermark.' },
+        { q: 'What does AI Smart Tune do?', a: 'When configured with GEMINI_API_KEY, Gemini analyzes your image lighting, contrast, and scene type to recommend tailored color and clarity settings.' },
+      ],
+    },
+    ar: {
+      title: 'تحسين وتعديل الصور بالذكاء الاصطناعي مجاناً أونلاين — PDFGO',
+      description: 'حسّن جودة الصور ووضوحها وكبّر الدقة مع إمكانية القص والتدوير وتعديل الإضاءة والألوان وإضافة النصوص والرسومات مجاناً.',
+      h1: 'تحسين جودة الصور وتعديلها أونلاين مجاناً',
+      intro: 'ارفع جودة صورك بضغطة واحدة عبر تحسين التباين والحدة وتقليل التشويش والتكبير حتى 2x، مع محرر صور متكامل للقص والتدوير وتعديل الألوان وإضافة النصوص العربية والإنجليزية.',
+      keywords: ['تحسين جودة الصور بالذكاء الاصطناعي', 'تعديل الصور اون لاين', 'توضيح الصور المشوشة', 'قص وتدوير الصور', 'تكبير الصور بدون فقدان الجودة'],
+      faqs: [
+        { q: 'ما هي تعديلات الصور المتوفرة في الأداة؟', a: 'تشمل التحسين التلقائي، التكبير حتى 2x، تقليل التشويش، القص والتدوير والقلب، تعديل السطوع والتباين والتشبع والحدة والفلاتر، بالإضافة إلى الرسم وإضافة نصوص.' },
+        { q: 'هل تدعم الأداة مقارنة الصورة قبل وبعد التعديل؟', a: 'نعم، تتضمن شاشة التعديل منزلق مقارنة تفاعلياً (قبل / بعد) لرؤية الفرق مباشرة قبل التصدير بصيغة PNG أو JPG أو WEBP.' },
+      ],
+    },
+  },
 };
 
 function defaultSteps(spec: ToolSpec, lang: SeoLang): string[] {
