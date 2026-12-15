@@ -460,3 +460,55 @@ export async function streamChatWithAi(params: {
   return { sessionId };
 }
 
+export interface AiToolAdvisorResult {
+  summary: string;
+  advice: string;
+  recommendedToolSlug: string;
+  recommendedToolLabel: string;
+  suggestedPreset: {
+    compression?: 'low' | 'medium' | 'high';
+    ocr_lang?: 'ara+eng' | 'ara+eng+fra' | 'ara' | 'eng' | 'fra';
+    dpi?: number;
+    quality?: number;
+    target_format?: 'png' | 'jpg' | 'webp';
+    watermark_text?: string;
+  };
+  isScannedPdf: boolean;
+  hasArabic: boolean;
+  pageCount?: number;
+}
+
+export async function adviseFilesWithAi(params: {
+  files: File[];
+  toolSlug?: string;
+  uiLang: 'en' | 'ar';
+  signal?: AbortSignal;
+}): Promise<AiToolAdvisorResult> {
+  const fd = new FormData();
+  params.files.slice(0, 10).forEach((f) => fd.append('files', f));
+  if (params.toolSlug) fd.append('tool_slug', params.toolSlug);
+  fd.append('ui_lang', params.uiLang);
+
+  const res = await fetch('/api/ai/advise', {
+    method: 'POST',
+    body: fd,
+    signal: params.signal,
+  });
+  const data = (await res.json()) as Partial<AiToolAdvisorResult> & { detail?: string; code?: string };
+  if (!res.ok) {
+    signalPlanLimit(data.code);
+    throw new Error(data.detail || `AI file analysis failed (${res.status})`);
+  }
+  return {
+    summary: data.summary || '',
+    advice: data.advice || '',
+    recommendedToolSlug: data.recommendedToolSlug || params.toolSlug || 'pdf-compress',
+    recommendedToolLabel: data.recommendedToolLabel || '',
+    suggestedPreset: data.suggestedPreset || {},
+    isScannedPdf: Boolean(data.isScannedPdf),
+    hasArabic: Boolean(data.hasArabic),
+    pageCount: data.pageCount,
+  };
+}
+
+

@@ -13,8 +13,12 @@ import {
   Info,
   Eye,
   EyeOff,
+  Loader2,
+  Sparkles,
+  ArrowRight,
 } from 'lucide-react';
-import { convert, fmt, MAX_MB, type Job, type Opts, type Tool } from './api';
+import { adviseFilesWithAi, convert, fmt, MAX_MB, type AiToolAdvisorResult, type Job, type Opts, type Tool } from './api';
+import { FEATURED_SLUGS } from './featured';
 import ImageStudio from './ImageStudio';
 import { AiPdfPanel, PdfOrganizeEditor, PdfSignAnnotateEditor, renderPdfThumbs } from './PdfStudio';
 import { Btn, FileIcon, cx, toast } from './ui';
@@ -41,12 +45,14 @@ export default function Workspace({
   initialFiles,
   lang,
   onJob,
+  onOpenTool,
 }: {
   tool: Tool;
   defaults: Opts;
   initialFiles?: File[];
   lang: 'en' | 'ar';
   onJob: (j: Job) => void;
+  onOpenTool?: (slug: string, seedFiles?: File[]) => void;
 }) {
   const isAr = lang === 'ar';
   const [files, setFiles] = useState<File[]>(() => initialFiles || []);
@@ -56,6 +62,9 @@ export default function Workspace({
   const [adv, setAdv] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
   const [pdfMeta, setPdfMeta] = useState<Record<string, { pages: number; thumb: string }>>({});
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiResult, setAiResult] = useState<AiToolAdvisorResult | null>(null);
+  const [aiErr, setAiErr] = useState('');
 
   const defaultTargetFmt = useMemo(() => {
     if (tool.slug.endsWith('-to-jpg')) return 'jpg';
@@ -123,6 +132,37 @@ export default function Workspace({
       setFiles(tool.multiple ? initialFiles.slice(0, 30) : initialFiles.slice(0, 1));
     }
   }, [initialFiles, tool.multiple]);
+
+  useEffect(() => {
+    setAiResult(null);
+    setAiErr('');
+  }, [files, tool.slug]);
+
+  const runAiInspect = async () => {
+    if (!files.length || aiBusy) return;
+    setAiBusy(true);
+    setAiErr('');
+    try {
+      const advice = await adviseFilesWithAi({
+        files,
+        toolSlug: tool.slug,
+        uiLang: lang,
+      });
+      setAiResult(advice);
+      const p = advice.suggestedPreset;
+      if (p.compression) set('compression', p.compression);
+      if (p.ocr_lang) set('ocr_lang', p.ocr_lang);
+      if (p.dpi) set('dpi', p.dpi);
+      if (p.quality) set('quality', p.quality);
+      if (p.target_format) set('target_format', p.target_format);
+      if (p.watermark_text && tool.slug === 'pdf-watermark') set('watermark_text', p.watermark_text);
+      toast(isAr ? 'تم فحص الملف وضبط الإعدادات المقترحة' : 'AI inspected your file and applied optimal presets');
+    } catch (err) {
+      setAiErr(err instanceof Error ? err.message : isAr ? 'تعذر الفحص الذكي.' : 'AI inspection failed.');
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   // Render first-page thumbnail & page count for uploaded PDFs (except organize/sign which have dedicated full previews)
   useEffect(() => {
@@ -508,6 +548,72 @@ export default function Workspace({
 
       {s === 'image-enhance-edit' && files[0] && !problems[0] && (
         <ImageStudio file={files[0]} lang={lang} onChange={setImageEdits} />
+      )}
+
+      {files.length > 0 && problems.every((p) => !p) && s !== 'image-enhance-edit' && (
+        <section className="mt-4 rounded-lg border border-line bg-surface p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-fg">
+                {FEATURED_SLUGS.has(s)
+                  ? isAr
+                    ? 'دعم الذكاء الاصطناعي لهذه الخدمة المميزة'
+                    : 'AI Smart Support for this Featured Service'
+                  : isAr
+                    ? 'فحص وضبط ذكي بالذكاء الاصطناعي'
+                    : 'AI File Inspection & Smart Preset'}
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                {isAr
+                  ? 'يفحص الملف ويكتشف الصفحات الممسوحة والنصوص العربية ويضبط الإعدادات الأنسب تلقائياً.'
+                  : 'Inspects file structure, detects scanned or Arabic pages, and tunes presets automatically.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {files[0] && extOf(files[0].name) === 'pdf' && onOpenTool && (
+                <Btn v="ghost" onClick={() => onOpenTool('ai-pdf-assistant', [files[0]])}>
+                  {isAr ? 'تلخيص أو سؤال PDF' : 'Summarize / Ask AI'}
+                </Btn>
+              )}
+              <Btn v="ghost" onClick={() => void runAiInspect()} disabled={aiBusy || phase === 'running'}>
+                {aiBusy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} className="text-accent" />}
+                {isAr ? 'فحص ذكي للملف' : 'AI Smart Inspect'}
+              </Btn>
+            </div>
+          </div>
+
+          {aiErr && (
+            <p className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-fg">
+              {aiErr}
+            </p>
+          )}
+
+          {aiResult && (
+            <div className="mt-3 space-y-2 border-t border-line pt-3">
+              <p className="text-xs font-medium text-muted tabular-nums">
+                {[
+                  aiResult.pageCount ? `${aiResult.pageCount} ${isAr ? 'صفحة' : 'pages'}` : '',
+                  aiResult.hasArabic ? (isAr ? 'محتوى عربي' : 'Arabic text') : '',
+                  aiResult.isScannedPdf ? (isAr ? 'PDF ممسوح ضوئياً' : 'Scanned PDF') : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || (isAr ? 'نتيجة الفحص الذكي' : 'AI inspection result')}
+              </p>
+              <p className="text-sm font-medium text-fg">{aiResult.summary}</p>
+              <p className="text-xs leading-relaxed text-muted">{aiResult.advice}</p>
+              {aiResult.recommendedToolSlug && aiResult.recommendedToolSlug !== s && onOpenTool && (
+                <div className="pt-1">
+                  <Btn onClick={() => onOpenTool(aiResult.recommendedToolSlug, files)}>
+                    {isAr
+                      ? `الانتقال إلى الأداة الأنسب: ${aiResult.recommendedToolLabel}`
+                      : `Switch to recommended: ${aiResult.recommendedToolLabel}`}
+                    <ArrowRight size={14} className="rtl:rotate-180" />
+                  </Btn>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
       )}
 
       {s !== 'pdf-organize' && s !== 'pdf-sign' && (

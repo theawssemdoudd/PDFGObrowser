@@ -10,7 +10,7 @@ import { CATALOG } from './src/catalog.js';
 import { attachIdentity, createAuthRouter } from './src/auth.js';
 import { chargilyWebhook, createBillingRouter, stripeWebhook } from './src/billing.js';
 import { checkUploads, quotaPrecheck, recordSuccess } from './src/quota.js';
-import { runAiImageTune, runAiPdfAssistant, streamAiChat, type AiPdfTask } from './src/ai.js';
+import { runAiImageTune, runAiPdfAssistant, runAiToolAdvisor, streamAiChat, type AiPdfTask } from './src/ai.js';
 import { ClientError, convertFiles, findBinary } from './src/converter.js';
 import {
   buildLlmsTxt,
@@ -399,6 +399,59 @@ app.post('/api/ai/image-tune', convertLimiter, attachIdentity, quotaPrecheck(MAX
     if (file?.path) {
       await fs.rm(file.path, { force: true }).catch(() => {});
     }
+  }
+});
+
+app.post('/api/ai/advise', convertLimiter, attachIdentity, upload.array('files', 10), async (req: Request, res: Response) => {
+  const files = ((req.files as Express.Multer.File[]) || []);
+  const abortCtl = new AbortController();
+  const onClose = () => {
+    if (!res.writableEnded) abortCtl.abort();
+  };
+  res.on('close', onClose);
+
+  try {
+    if (!files.length) {
+      throw new ClientError(400, 'Please upload at least one file to analyze.');
+    }
+    const check = checkUploads(req, files, 'ai-advise', MAX_UPLOAD_MB);
+    if (check) {
+      res.status(check.status).json({ detail: check.detail, code: check.code });
+      return;
+    }
+
+    const loaded = await Promise.all(
+      files.map(async (f) => ({
+        buffer: await fs.readFile(f.path),
+        filename: f.originalname || 'file',
+        size: f.size,
+      }))
+    );
+
+    const out = await runAiToolAdvisor({
+      files: loaded,
+      toolSlug: typeof req.body?.tool_slug === 'string' ? req.body.tool_slug.trim() : undefined,
+      uiLang: req.body?.ui_lang === 'ar' ? 'ar' : 'en',
+      signal: abortCtl.signal,
+    });
+
+    if (abortCtl.signal.aborted || res.writableEnded) return;
+    res.json(out);
+  } catch (err) {
+    if (res.headersSent) return;
+    if (err instanceof ClientError) {
+      res.status(err.statusCode).json({ detail: err.message });
+      return;
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      res.status(499).json({ detail: 'Request cancelled.' });
+      return;
+    }
+    console.error('[PDFGO AI advise error]', err);
+    res.status(500).json({ detail: 'AI file advisor failed unexpectedly.' });
+  } finally {
+    res.off('close', onClose);
+    await Promise.all(files.map((f) => fs.rm(f.path, { force: true }).catch(() => {})));
   }
 });
 

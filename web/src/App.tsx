@@ -7,20 +7,19 @@ import {
   Download,
   Trash2,
   ArrowLeft,
-  ShieldCheck,
-  Zap,
-  Lock,
   Plus,
   History,
   FileX,
   UploadCloud,
   X,
   ArrowRight,
+  Loader2,
 } from 'lucide-react';
-import { fetchTools, fmt, GROUPS, GROUPS_AR, MAX_MB, type Job, type Tool } from './api';
+import { adviseFilesWithAi, fetchTools, fmt, GROUPS, GROUPS_AR, MAX_MB, type AiToolAdvisorResult, type Job, type Tool } from './api';
 import { AccountButton } from './account';
 import { AdSection } from './Ads';
 import { ChatAssistant } from './ChatAssistant';
+import { FEATURED_SERVICES } from './featured';
 import { OfflineIndicator, PWAInstallButton } from './pwa';
 import { Btn, Empty, FileIcon, Status, Toaster, cx, toast } from './ui';
 import Workspace from './Workspace';
@@ -426,6 +425,7 @@ export default function App() {
                 initialFiles={seedFiles}
                 lang={lang}
                 onJob={onJob}
+                onOpenTool={(slug, carryFiles) => navigate('tools', slug, { files: carryFiles })}
               />
               {relatedTools.length > 0 && (
                 <section className="mt-10 border-t border-line pt-6">
@@ -551,7 +551,43 @@ function ToolsHome({
         </div>
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {g === 'all' && !q.trim() && (
+        <section className="mt-6">
+          <div className="mb-2.5 flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold">{isAr ? 'الخدمات المميزة والمدعومة بالذكاء الاصطناعي' : 'Featured AI-Supported Services'}</h2>
+            <span className="text-xs text-muted">{isAr ? 'الأكثر طلباً وبحثاً' : 'Most requested'}</span>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURED_SERVICES.map((fs) => {
+              const t = tools.find((item) => item.slug === fs.slug);
+              if (!t) return null;
+              return (
+                <a
+                  key={t.slug}
+                  href={routePath('tools', t.slug, lang)}
+                  onClick={spaClick(() => pick(t))}
+                  className="flex flex-col justify-between rounded-lg border border-line bg-surface p-3.5 text-start transition hover:border-accent/60 hover:bg-hover"
+                >
+                  <div>
+                    <p className="text-[11px] font-medium text-muted tabular-nums">
+                      {fs.index} · {isAr ? fs.kickerAr : fs.kickerEn}
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-fg">{tn(t)}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">
+                      {isAr ? fs.aiNoteAr : fs.aiNoteEn}
+                    </p>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+          <h2 className="mt-7 mb-2 text-sm font-semibold text-muted">
+            {isAr ? `جميع الأدوات (${tools.length})` : `All tools (${tools.length})`}
+          </h2>
+        </section>
+      )}
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((t) => (
           <a
             key={t.slug}
@@ -904,6 +940,28 @@ function Landing({
   const [dropped, setDropped] = useState<File[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const dropInput = useRef<HTMLInputElement>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiAdvice, setAiAdvice] = useState<AiToolAdvisorResult | null>(null);
+  const [aiErr, setAiErr] = useState('');
+
+  useEffect(() => {
+    setAiAdvice(null);
+    setAiErr('');
+  }, [dropped]);
+
+  const analyzeDropped = async () => {
+    if (!dropped.length || aiBusy) return;
+    setAiBusy(true);
+    setAiErr('');
+    try {
+      const res = await adviseFilesWithAi({ files: dropped, uiLang: lang });
+      setAiAdvice(res);
+    } catch (err) {
+      setAiErr(err instanceof Error ? err.message : isAr ? 'تعذر التحليل الذكي.' : 'AI analysis failed.');
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const matchedTools = useMemo(() => {
     if (dropped.length === 0) return [];
@@ -914,16 +972,16 @@ function Landing({
           ((t.slug === 'images-to-pdf' || t.slug === 'image-converter') && (firstExt === 'tif' || firstExt === 'tiff'))) &&
         (dropped.length >= t.min || t.multiple)
     );
-    // Prioritize flagship PDF Studio / AI / Unified Converter tools first
+    // Prioritize flagship Featured / AI / Unified Converter tools first
     const priority = new Map<string, number>([
-      ['pdf-compress', 1],
-      ['pdf-organize', 2],
-      ['pdf-sign', 3],
-      ['ai-pdf-assistant', 4],
-      ['pdf-to-word', 5],
+      ['pdf-to-word', 1],
+      ['ai-pdf-assistant', 2],
+      ['pdf-compress', 3],
+      ['pdf-sign', 4],
+      ['pdf-organize', 5],
       ['pdf-to-excel', 6],
-      ['pdf-protect', 7],
-      ['pdf-watermark', 8],
+      ['pdf-ocr', 7],
+      ['pdf-protect', 8],
       ['image-enhance-edit', 1],
       ['image-converter', 2],
       ['images-to-pdf', 3],
@@ -956,11 +1014,11 @@ function Landing({
           PDF<span className="text-accent">GO</span>
         </a>
         <nav aria-label={isAr ? 'روابط سريعة' : 'Primary'} className="hidden items-center gap-6 text-sm font-medium text-muted md:flex">
+          <a href="#featured" className="whitespace-nowrap shrink-0 hover:text-fg">
+            {isAr ? 'الخدمات المميزة' : 'Featured'}
+          </a>
           <a href={routePath('tools', '', lang)} onClick={spaClick(() => go('all'))} className="whitespace-nowrap shrink-0 hover:text-fg">
             {isAr ? 'كل الأدوات' : 'Tools'}
-          </a>
-          <a href={routePath('tools', '', lang)} onClick={spaClick(() => go('pdf_studio'))} className="whitespace-nowrap shrink-0 hover:text-fg">
-            {isAr ? 'استوديو PDF' : 'PDF Studio'}
           </a>
           <a href={routePath('tools', 'ai-pdf-assistant', lang)} onClick={spaClick(() => pickTool('ai-pdf-assistant', []))} className="whitespace-nowrap shrink-0 hover:text-fg">
             {isAr ? 'المساعد الذكي' : 'AI Assistant'}
@@ -989,7 +1047,7 @@ function Landing({
         </div>
       </header>
 
-      <section className="mx-auto max-w-5xl px-5 pb-14 pt-12 md:pt-20">
+      <section className="mx-auto max-w-5xl px-5 pb-12 pt-10 md:pt-16">
         <h1 className="max-w-2xl text-balance text-4xl font-semibold leading-tight tracking-tight md:text-5xl">
           {isAr ? 'منصة متكاملة لتحرير وتحويل وتحليل مستندات PDF.' : 'Every document task, one clean PDF studio.'}
         </h1>
@@ -1040,8 +1098,8 @@ function Landing({
               </p>
               <p className="mt-1 text-sm text-muted">
                 {isAr
-                  ? 'سنعرض لك الأدوات المناسبة لملفك تلقائياً — أو انقر لاختيار ملف'
-                  : 'We detect your file format and suggest compatible tools automatically — or click to browse'}
+                  ? 'سنعرض لك الأدوات المناسبة لملفك تلقائياً — مع فحص ذكي بالذكاء الاصطناعي'
+                  : 'We detect your file format and suggest compatible tools — with optional AI smart inspection'}
               </p>
             </div>
           ) : (
@@ -1062,7 +1120,11 @@ function Landing({
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Btn v="ghost" onClick={() => void analyzeDropped()} disabled={aiBusy}>
+                    {aiBusy && <Loader2 size={14} className="animate-spin" />}
+                    {isAr ? 'توصية الذكاء الاصطناعي' : 'AI Recommend'}
+                  </Btn>
                   <Btn v="ghost" onClick={() => dropInput.current?.click()}>
                     {isAr ? 'تغيير' : 'Replace'}
                   </Btn>
@@ -1076,6 +1138,25 @@ function Landing({
                   </button>
                 </div>
               </div>
+
+              {aiErr && (
+                <p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-fg">
+                  {aiErr}
+                </p>
+              )}
+
+              {aiAdvice && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-bg p-3.5">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="text-xs font-semibold text-fg">{aiAdvice.summary}</p>
+                    <p className="text-xs text-muted">{aiAdvice.advice}</p>
+                  </div>
+                  <Btn onClick={() => pickTool(aiAdvice.recommendedToolSlug, dropped)}>
+                    {isAr ? `فتح: ${aiAdvice.recommendedToolLabel}` : `Open: ${aiAdvice.recommendedToolLabel}`}
+                    <ArrowRight size={14} className="rtl:rotate-180" />
+                  </Btn>
+                </div>
+              )}
 
               <p className="mt-3 mb-2 text-xs font-medium text-muted">
                 {isAr ? 'اختر الإجراء المطلوب على ملفك:' : 'Choose what to do with your file:'}
@@ -1114,6 +1195,63 @@ function Landing({
         </div>
       </section>
 
+      {/* Featured AI-Powered Services Bento Grid */}
+      <section id="featured" className="mx-auto max-w-5xl px-5 pb-14">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight text-balance">
+              {isAr ? 'الخدمات المميزة والمدعومة بالذكاء الاصطناعي' : 'Featured AI-Powered Services'}
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              {isAr
+                ? 'أكثر خدمات PDF والصور بحثاً وطلباً، مع فحص وتحسين ذكي للملفات قبل التنفيذ.'
+                : 'Highest-demand PDF and image workflows backed by Gemini file analysis and smart presets.'}
+            </p>
+          </div>
+          <a
+            href={routePath('tools', '', lang)}
+            onClick={spaClick(() => go('all'))}
+            className="text-sm font-medium text-accent hover:underline whitespace-nowrap shrink-0"
+          >
+            {isAr ? `عرض كل الأدوات (${tools.length})` : `Explore all ${tools.length} tools`}
+          </a>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {FEATURED_SERVICES.map((fs) => {
+            const t = tools.find((item) => item.slug === fs.slug);
+            if (!t) return null;
+            return (
+              <a
+                key={t.slug}
+                href={routePath('tools', t.slug, lang)}
+                onClick={spaClick(() => pickTool(t.slug, []))}
+                className={cx(
+                  'group flex flex-col justify-between rounded-xl border border-line bg-surface p-5 text-start transition hover:border-accent/60 hover:bg-hover',
+                  fs.bentoSpan
+                )}
+              >
+                <div>
+                  <p className="text-xs font-medium text-muted tabular-nums">
+                    {fs.index} · {isAr ? fs.kickerAr : fs.kickerEn}
+                  </p>
+                  <h3 className="mt-2 text-lg font-semibold tracking-tight text-fg">
+                    {isAr ? t.ar : t.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted">
+                    {isAr ? fs.aiNoteAr : fs.aiNoteEn}
+                  </p>
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-xs font-medium text-accent">
+                  <span>{isAr ? 'ابدأ الآن' : 'Launch tool'}</span>
+                  <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+                </div>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+
       <section id="tools" className="border-y border-line bg-surface">
         <div className="mx-auto max-w-5xl px-5 py-10">
           <p className="mb-4 text-sm font-medium">{isAr ? 'الصيغ المدعومة' : 'Supported formats'}</p>
@@ -1127,32 +1265,29 @@ function Landing({
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-5xl gap-6 px-5 py-14 md:grid-cols-3">
+      <section className="mx-auto grid max-w-5xl gap-8 border-b border-line px-5 py-12 md:grid-cols-3">
         {(isAr
           ? [
-              [Zap, 'تحرير وتحويل فوري', 'تنظيم الصفحات، التوقيع، العلامة المائية، التشفير، والتحويل دون خطوات معقدة.'],
-              [Lock, 'خصوصية مؤقتة', 'تُحذف الملفات المرفوعة والملفات المؤقتة فور انتهاء الطلب أو إلغائه.'],
-              [ShieldCheck, 'تحليل ذكي ودعم عربي', 'تلخيص وترجمة واستخراج البيانات من ملفات PDF مع أرقام الصفحات ودعم RTL.'],
+              [`+${tools.length || 53}`, 'أداة متخصصة في PDF والصور', 'من التحويل الدقيق إلى Word وExcel حتى التوقيع والترتيب وضغط الملفات.'],
+              ['0', 'ملفات محفوظة بعد الانتهاء', 'تُحذف الملفات المرفوعة والملفات المؤقتة فور إتمام التحويل أو إلغائه.'],
+              ['AR / EN', 'دعم عربي وذكاء اصطناعي', 'فحص ذكي للملفات الممسوحة ضوئياً وتلخيص وترجمة مع أرقام الصفحات.'],
             ]
           : [
-              [Zap, 'PDF Studio + Converter', 'Reorder and rotate pages, sign and annotate, watermark, protect, or convert in one place.'],
-              [Lock, 'Ephemeral processing', 'Uploaded files and temporary artifacts are deleted immediately after completion or abort.'],
-              [ShieldCheck, 'AI & Arabic RTL ready', 'Summarize, extract data, and translate PDFs with page citations and full RTL typography.'],
+              [`${tools.length || 53}+`, 'Dedicated PDF & image tools', 'Convert to Word and Excel, compress, merge, sign, OCR, and enhance images.'],
+              ['0', 'Retained files after jobs', 'Uploaded files and temporary artifacts are deleted immediately after completion or abort.'],
+              ['AR / EN', 'Bilingual AI & full RTL', 'Smart scanned-PDF detection, page-cited summaries, and native Arabic typography.'],
             ]
-        ).map(([I, t, d]) => {
-          const Ic = I as typeof Zap;
-          return (
-            <div key={t as string}>
-              <Ic size={20} className="text-accent" />
-              <h3 className="mt-3 font-medium">{t as string}</h3>
-              <p className="mt-1 text-sm text-muted">{d as string}</p>
-            </div>
-          );
-        })}
+        ).map(([metric, title, desc]) => (
+          <div key={title} className="space-y-1.5">
+            <p className="text-2xl font-semibold tracking-tight text-accent tabular-nums">{metric}</p>
+            <h3 className="font-medium text-fg">{title}</h3>
+            <p className="text-sm leading-relaxed text-muted">{desc}</p>
+          </div>
+        ))}
       </section>
 
       {tools.length > 0 && (
-        <section className="mx-auto max-w-5xl px-5 pb-14">
+        <section className="mx-auto max-w-5xl px-5 py-14">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-xl font-semibold tracking-tight">
               {isAr ? `دليل أدوات PDFGO (${tools.length} أداة)` : `All ${tools.length} PDFGO Tools`}

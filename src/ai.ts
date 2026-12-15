@@ -443,3 +443,201 @@ ${TOOL_DIRECTORY_HINT}`;
     throw new ClientError(502, isAr ? 'تعذر الحصول على رد من المساعد الذكي.' : 'Chat assistant failed due to an upstream error.');
   }
 }
+
+export interface AiToolAdvisorRequest {
+  files: Array<{ buffer: Buffer; filename: string; size: number }>;
+  toolSlug?: string;
+  uiLang?: 'en' | 'ar';
+  signal?: AbortSignal;
+}
+
+export interface AiToolAdvisorResponse {
+  summary: string;
+  advice: string;
+  recommendedToolSlug: string;
+  recommendedToolLabel: string;
+  suggestedPreset: {
+    compression?: 'low' | 'medium' | 'high';
+    ocr_lang?: 'ara+eng' | 'ara+eng+fra' | 'ara' | 'eng' | 'fra';
+    dpi?: number;
+    quality?: number;
+    target_format?: 'png' | 'jpg' | 'webp';
+    watermark_text?: string;
+  };
+  isScannedPdf: boolean;
+  hasArabic: boolean;
+  pageCount?: number;
+}
+
+const VALID_COMPRESSIONS = new Set(['low', 'medium', 'high']);
+const VALID_OCR_LANGS = new Set(['ara+eng', 'ara+eng+fra', 'ara', 'eng', 'fra']);
+const VALID_IMG_FORMATS = new Set(['png', 'jpg', 'webp']);
+
+export async function runAiToolAdvisor(req: AiToolAdvisorRequest): Promise<AiToolAdvisorResponse> {
+  const isAr = req.uiLang === 'ar';
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new ClientError(
+      503,
+      isAr
+        ? 'الفحص الذكي بالذكاء الاصطناعي يتطلب إضافة GEMINI_API_KEY في Settings > Secrets.'
+        : 'AI Smart Inspect requires GEMINI_API_KEY in Settings > Secrets.'
+    );
+  }
+
+  if (!req.files.length) {
+    throw new ClientError(400, isAr ? 'ارفع ملفاً واحداً على الأقل للفحص.' : 'Please upload at least one file to analyze.');
+  }
+
+  let pageCount: number | undefined;
+  let isScannedPdf = false;
+  let hasArabic = false;
+  let pdfReadError = '';
+  let textSample = '';
+
+  const firstPdf = req.files.find((f) => f.filename.toLowerCase().endsWith('.pdf'));
+  if (firstPdf) {
+    try {
+      const pages = await extractPdfPagesText(firstPdf.buffer, req.signal);
+      pageCount = pages.length;
+      const joined = pages.join('\n').trim();
+      isScannedPdf = pageCount > 0 && joined.length < 30;
+      hasArabic = /[\u0600-\u06FF]/.test(joined);
+      textSample = joined.slice(0, 3500);
+    } catch (err) {
+      pdfReadError = err instanceof Error ? err.message : 'Unable to parse PDF text directly';
+    }
+  }
+
+  const fileSummaryLines = req.files
+    .slice(0, 10)
+    .map((f, idx) => {
+      const ext = f.filename.split('.').pop()?.toLowerCase() || 'file';
+      const kb = Math.max(1, Math.round(f.size / 1024));
+      return `${idx + 1}. ${f.filename} (${ext}, ${kb} KB)`;
+    })
+    .join('\n');
+
+  const currentTool = req.toolSlug ? CATALOG.find((t) => t.slug === req.toolSlug) : undefined;
+  const validSlugsList = CATALOG.map((t) => `${t.slug} (${t.title} / ${t.ar})`).join('\n');
+
+  const prompt = `Analyze the uploaded file metadata and sample below for PDFGO and return smart, practical workflow advice and preset options.
+Language for summary and advice: ${isAr ? 'Arabic (clear, helpful, concise)' : 'English (clear, helpful, concise)'}.
+Current tool context: ${currentTool ? `${currentTool.slug} (${currentTool.title})` : 'Landing smart dropzone (no tool selected yet)'}
+
+Files uploaded:
+${fileSummaryLines}
+
+PDF diagnostics:
+- pageCount: ${pageCount ?? 'N/A'}
+- isScannedPdf (no selectable text): ${isScannedPdf}
+- hasArabicText: ${hasArabic}
+- pdfReadError: ${pdfReadError || 'none'}
+- extractedTextSample:
+${textSample || '(none)'}
+
+Valid tool slugs (pick the best matching slug for recommendedToolSlug; keep current tool if already optimal, or switch e.g. to pdf-ocr or ai-pdf-assistant if a scanned PDF needs OCR/AI first, or pdf-unlock if encrypted):
+${validSlugsList}
+
+Rules:
+- summary: 1 concise sentence describing what was detected in the file(s).
+- advice: 1-2 concrete sentences explaining the best setting or workflow step.
+- recommendedToolSlug: MUST be an exact slug from the valid list above.
+- compression: 'low' | 'medium' | 'high' | '' (only when relevant to PDF compression/size optimization)
+- ocr_lang: 'ara+eng' | 'ara+eng+fra' | 'ara' | 'eng' | 'fra' | '' (prefer 'ara+eng' if Arabic or bilingual)
+- dpi: 72, 150, 200, or 300 (0 if not applicable)
+- quality: 40..100 (0 if not applicable)
+- target_format: 'png' | 'jpg' | 'webp' | '' (only for image output tools)
+- watermark_text: short watermark label if tool is pdf-watermark, else ''`;
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            summary: { type: Type.STRING },
+            advice: { type: Type.STRING },
+            recommendedToolSlug: { type: Type.STRING },
+            compression: { type: Type.STRING },
+            ocr_lang: { type: Type.STRING },
+            dpi: { type: Type.INTEGER },
+            quality: { type: Type.INTEGER },
+            target_format: { type: Type.STRING },
+            watermark_text: { type: Type.STRING },
+          },
+          required: ['summary', 'advice', 'recommendedToolSlug'],
+        },
+      },
+    });
+
+    const raw = (response.text || '').trim();
+    if (!raw) {
+      throw new ClientError(502, isAr ? 'لم يُرجع الذكاء الاصطناعي نتيجة.' : 'AI advisor returned an empty response.');
+    }
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const rawSlug = String(parsed.recommendedToolSlug || '').trim();
+    const matchedTool =
+      CATALOG.find((t) => t.slug === rawSlug) ||
+      currentTool ||
+      CATALOG.find((t) => t.slug === 'pdf-compress')!;
+
+    const compRaw = String(parsed.compression || '').toLowerCase();
+    const ocrRaw = String(parsed.ocr_lang || '').toLowerCase();
+    const fmtRaw = String(parsed.target_format || '').toLowerCase();
+    const dpiNum = Number(parsed.dpi) || 0;
+    const qualNum = Number(parsed.quality) || 0;
+    const wmText = String(parsed.watermark_text || '').trim().slice(0, 60);
+
+    return {
+      summary:
+        String(parsed.summary || '').trim().slice(0, 260) ||
+        (isAr ? 'تم فحص الملف بنجاح.' : 'File inspected successfully.'),
+      advice:
+        String(parsed.advice || '').trim().slice(0, 360) ||
+        (isAr ? 'الإعدادات الحالية مناسبة للبدء.' : 'Current settings are ready to process.'),
+      recommendedToolSlug: matchedTool.slug,
+      recommendedToolLabel: isAr ? matchedTool.ar : matchedTool.title,
+      suggestedPreset: {
+        ...(VALID_COMPRESSIONS.has(compRaw) ? { compression: compRaw as 'low' | 'medium' | 'high' } : {}),
+        ...(VALID_OCR_LANGS.has(ocrRaw) ? { ocr_lang: ocrRaw as 'ara+eng' | 'ara+eng+fra' | 'ara' | 'eng' | 'fra' } : {}),
+        ...(dpiNum >= 72 && dpiNum <= 300 ? { dpi: dpiNum <= 100 ? 72 : dpiNum <= 175 ? 150 : dpiNum <= 250 ? 200 : 300 } : {}),
+        ...(qualNum >= 40 && qualNum <= 100 ? { quality: Math.round(qualNum) } : {}),
+        ...(VALID_IMG_FORMATS.has(fmtRaw) ? { target_format: fmtRaw as 'png' | 'jpg' | 'webp' } : {}),
+        ...(wmText && matchedTool.slug === 'pdf-watermark' ? { watermark_text: wmText } : {}),
+      },
+      isScannedPdf,
+      hasArabic,
+      pageCount,
+    };
+  } catch (err) {
+    if (err instanceof ClientError) throw err;
+    const msg = err instanceof Error ? err.message : String(err);
+    const lower = msg.toLowerCase();
+    if (lower.includes('api_key') || lower.includes('permission_denied') || lower.includes('403')) {
+      throw new ClientError(
+        503,
+        isAr
+          ? 'مفتاح GEMINI_API_KEY غير صالح أو غير مصرح به. يرجى التحقق منه في Settings > Secrets.'
+          : 'AI API key is invalid or unauthorized. Please check GEMINI_API_KEY in Settings > Secrets.'
+      );
+    }
+    if (lower.includes('resource_exhausted') || lower.includes('429')) {
+      throw new ClientError(429, isAr ? 'تم تجاوز حد الطلبات مؤقتاً. حاول بعد لحظات.' : 'AI rate limit reached. Please wait a moment and try again.');
+    }
+    throw new ClientError(502, isAr ? 'تعذر إكمال الفحص الذكي للملف.' : 'AI file analysis failed due to an upstream model error.');
+  }
+}
+
