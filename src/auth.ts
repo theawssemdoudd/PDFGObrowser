@@ -92,12 +92,14 @@ function parseCookies(header: string | undefined): Record<string, string> {
 }
 
 function setSessionCookie(req: Request, res: Response, token: string, maxAgeMs: number) {
-  const secure = req.secure || process.env.NODE_ENV === 'production';
+  const proto = String(req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+  const isHttps = req.secure || proto === 'https';
+  const sameSite = isHttps ? 'SameSite=None; Secure' : 'SameSite=Lax';
   res.append(
     'Set-Cookie',
-    `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(
+    `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; ${sameSite}; Max-Age=${Math.floor(
       maxAgeMs / 1000
-    )}${secure ? '; Secure' : ''}`
+    )}`
   );
 }
 
@@ -192,7 +194,8 @@ export function sameOriginOnly(req: Request, res: Response, next: NextFunction) 
     let ok = false;
     try {
       const o = new URL(origin);
-      const allowed = new Set<string>([req.get('host') || '']);
+      const fwdHost = String(req.get('x-forwarded-host') || '').split(',')[0].trim();
+      const allowed = new Set<string>([req.get('host') || '', fwdHost].filter(Boolean));
       if (process.env.APP_URL) allowed.add(new URL(process.env.APP_URL).host);
       ok = allowed.has(o.host);
     } catch {

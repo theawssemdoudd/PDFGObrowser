@@ -42,6 +42,8 @@ app.use(
     contentSecurityPolicy: false,
     xFrameOptions: false, // Allow iframe embedding in AI Studio preview
     crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: false,
+    crossOriginResourcePolicy: false,
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   })
 );
@@ -66,6 +68,7 @@ const upload = multer({
   }),
   limits: {
     fileSize: ALLOWED_MAX,
+    fieldSize: 16 * 1024 * 1024,
     files: 30,
   },
 });
@@ -520,6 +523,9 @@ async function mountFrontendAndListen() {
   }
 }
 
-void mountFrontendAndListen();
+mountFrontendAndListen().catch((err) => {
+  console.error('[PDFGO startup error]', err);
+  process.exit(1);
+});
 
 export default app;
