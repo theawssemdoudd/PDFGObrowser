@@ -20,6 +20,7 @@ import {
 import { fetchTools, fmt, GROUPS, GROUPS_AR, MAX_MB, type Job, type Tool } from './api';
 import { AccountButton } from './account';
 import { AdSection } from './Ads';
+import { ChatAssistant } from './ChatAssistant';
 import { OfflineIndicator, PWAInstallButton } from './pwa';
 import { Btn, Empty, FileIcon, Status, Toaster, cx, toast } from './ui';
 import Workspace from './Workspace';
@@ -267,6 +268,14 @@ export default function App() {
 
   const tn = (t: Tool) => (isAr ? t.ar : t.title);
   const onJob = (j: Job) => setJobs((x) => [j, ...x].slice(0, 200));
+  const chatWidget = (
+    <ChatAssistant
+      lang={lang}
+      tools={tools}
+      activeTool={view === 'tools' ? tool : null}
+      onOpenTool={(slug) => navigate('tools', slug)}
+    />
+  );
 
   if (view === 'landing') {
     return (
@@ -279,6 +288,7 @@ export default function App() {
           pickTool={(slug, dropped) => navigate('tools', slug, { files: dropped })}
           openLegal={(v) => navigate(v)}
         />
+        {chatWidget}
         <Toaster />
         <OfflineIndicator lang={lang} />
       </>
@@ -288,6 +298,7 @@ export default function App() {
     return (
       <>
         <LegalView mode={view} lang={lang} back={() => navigate('landing')} />
+        {chatWidget}
         <Toaster />
         <OfflineIndicator lang={lang} />
       </>
@@ -324,6 +335,7 @@ export default function App() {
           </div>
           <AdSection lang={lang} />
         </div>
+        {chatWidget}
         <Toaster />
         <OfflineIndicator lang={lang} />
       </>
@@ -459,6 +471,7 @@ export default function App() {
         )}
         <AdSection key={`${view}-${tool?.slug || 'all'}`} lang={lang} />
       </main>
+      {chatWidget}
       <Toaster />
       <OfflineIndicator lang={lang} />
     </div>

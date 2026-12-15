@@ -371,3 +371,92 @@ export async function tuneImageWithAi(params: {
     summary: data.summary || '',
   };
 }
+
+export async function streamChatWithAi(params: {
+  message: string;
+  sessionId?: string;
+  uiLang: 'en' | 'ar';
+  currentTool?: { slug: string; title: string };
+  onDelta: (delta: string) => void;
+  signal?: AbortSignal;
+}): Promise<{ sessionId?: string }> {
+  const res = await fetch('/api/ai/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: params.message,
+      sessionId: params.sessionId,
+      ui_lang: params.uiLang,
+      currentTool: params.currentTool,
+    }),
+    signal: params.signal,
+  });
+
+  if (!res.ok) {
+    let msg = `Chat failed (${res.status})`;
+    let code: string | undefined;
+    try {
+      const text = await res.text();
+      const parsed = JSON.parse(text) as { detail?: string; code?: string };
+      if (parsed?.detail) msg = parsed.detail;
+      code = parsed?.code;
+    } catch {
+      // keep default error
+    }
+    signalPlanLimit(code);
+    throw new Error(msg);
+  }
+
+  if (!res.body) {
+    throw new Error('Streaming response body is unavailable.');
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let sessionId = params.sessionId;
+
+  const processBlock = (block: string) => {
+    for (const line of block.split('\n')) {
+      if (!line.startsWith('data:')) continue;
+      const payload = line.slice(5).trim();
+      if (!payload) continue;
+      const evt = JSON.parse(payload) as {
+        delta?: string;
+        done?: boolean;
+        sessionId?: string;
+        error?: string;
+      };
+      if (evt.error) {
+        throw new Error(evt.error);
+      }
+      if (evt.delta) {
+        params.onDelta(evt.delta);
+      }
+      if (evt.done && evt.sessionId) {
+        sessionId = evt.sessionId;
+      }
+    }
+  };
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+    const blocks = buffer.split('\n\n');
+    buffer = blocks.pop() ?? '';
+    for (const block of blocks) {
+      if (block.trim()) processBlock(block);
+    }
+  }
+
+  buffer += decoder.decode().replace(/\r\n/g, '\n');
+  if (buffer.trim()) {
+    for (const block of buffer.split('\n\n')) {
+      if (block.trim()) processBlock(block);
+    }
+  }
+
+  return { sessionId };
+}
+

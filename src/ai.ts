@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import { GoogleGenAI, Type } from '@google/genai';
+import { CATALOG } from './catalog.js';
 import { ClientError, extractPdfPagesText, prepareImageForAi } from './converter.js';
 
 export type AiPdfTask = 'summarize' | 'qa' | 'extract' | 'translate';
@@ -272,5 +274,172 @@ export async function runAiImageTune(req: AiImageTuneRequest): Promise<AiImageTu
       throw new ClientError(429, 'AI rate limit reached. Please wait a moment and try again.');
     }
     throw new ClientError(502, 'AI image analysis failed due to an upstream model error.');
+  }
+}
+
+export interface AiChatRequest {
+  sessionId?: string;
+  ownerKey: string;
+  message: string;
+  uiLang?: 'en' | 'ar';
+  currentTool?: { slug: string; title: string };
+  signal?: AbortSignal;
+  onDelta: (chunk: string) => void;
+}
+
+export interface AiChatResponse {
+  sessionId: string;
+  reply: string;
+}
+
+interface ChatSessionState {
+  ownerKey: string;
+  interactionId?: string;
+  turns: Array<{ role: 'user' | 'assistant'; text: string }>;
+  updatedAt: number;
+}
+
+const MAX_CHAT_SESSIONS = 400;
+const chatSessions = new Map<string, ChatSessionState>();
+
+function pruneChatSessions() {
+  if (chatSessions.size <= MAX_CHAT_SESSIONS) return;
+  const oldest = Array.from(chatSessions.entries()).sort((a, b) => a[1].updatedAt - b[1].updatedAt);
+  while (chatSessions.size > MAX_CHAT_SESSIONS && oldest.length > 0) {
+    const next = oldest.shift();
+    if (next) chatSessions.delete(next[0]);
+  }
+}
+
+const TOOL_DIRECTORY_HINT = CATALOG.map((t) => `- ${t.slug}: ${t.title} (${t.ar})`).join('\n');
+
+export async function streamAiChat(req: AiChatRequest): Promise<AiChatResponse> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new ClientError(
+      503,
+      req.uiLang === 'ar'
+        ? 'مساعد الدردشة يتطلب إضافة GEMINI_API_KEY في الإعدادات (Settings > Secrets).'
+        : 'Chat assistant requires GEMINI_API_KEY in Settings > Secrets.'
+    );
+  }
+
+  const userMessage = String(req.message || '').trim();
+  if (!userMessage) {
+    throw new ClientError(400, req.uiLang === 'ar' ? 'اكتب رسالتك أولاً.' : 'Please enter a message.');
+  }
+  if (userMessage.length > 8000) {
+    throw new ClientError(400, req.uiLang === 'ar' ? 'الرسالة طويلة جداً (الحد الأقصى 8000 حرف).' : 'Message exceeds 8000 characters.');
+  }
+
+  let sessionId = req.sessionId && chatSessions.has(req.sessionId) ? req.sessionId : '';
+  let session = sessionId ? chatSessions.get(sessionId) : undefined;
+  if (!session || session.ownerKey !== req.ownerKey) {
+    sessionId = crypto.randomUUID();
+    session = { ownerKey: req.ownerKey, turns: [], updatedAt: Date.now() };
+    chatSessions.set(sessionId, session);
+    pruneChatSessions();
+  }
+  session.updatedAt = Date.now();
+
+  const isAr = req.uiLang === 'ar';
+  const activeToolNote = req.currentTool?.slug
+    ? `\nThe user is currently viewing the tool: ${req.currentTool.title} (/tools/${req.currentTool.slug}).`
+    : '';
+
+  const systemInstruction =
+    `You are PDFGO Smart Assistant, a helpful, concise bilingual (Arabic & English) AI chat assistant built into PDFGO.
+Reply in the user's language (${isAr ? 'Arabic by default unless they write in English' : 'English by default unless they write in Arabic'}).
+Help with:
+1. Choosing and using any of PDFGO's ${CATALOG.length} PDF, document, and image tools (when recommending a tool, mention its path like /tools/<slug> so the UI can turn it into a clickable link).
+2. Summarizing, rewriting, translating, drafting emails/documents, or answering general questions.${activeToolNote}
+
+Available PDFGO tools:
+${TOOL_DIRECTORY_HINT}`;
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+
+  const runInteractionStream = async (input: string, prevId?: string) => {
+    const stream = await ai.interactions.create({
+      model: 'gemini-4-hydrogen',
+      input,
+      previous_interaction_id: prevId,
+      system_instruction: systemInstruction,
+      stream: true,
+    });
+
+    let nextInteractionId = prevId || '';
+    let fullReply = '';
+    for await (const event of stream) {
+      if (req.signal?.aborted) {
+        const err = new Error('Cancelled');
+        err.name = 'AbortError';
+        throw err;
+      }
+      if (event.event_type === 'interaction.created' || event.event_type === 'interaction.completed') {
+        if (event.interaction?.id) nextInteractionId = event.interaction.id;
+      } else if (event.event_type === 'step.delta' && event.delta?.type === 'text' && event.delta.text) {
+        fullReply += event.delta.text;
+        req.onDelta(event.delta.text);
+      }
+    }
+    return { nextInteractionId, fullReply };
+  };
+
+  try {
+    let result: { nextInteractionId: string; fullReply: string };
+    try {
+      result = await runInteractionStream(userMessage, session.interactionId);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') throw err;
+      // Fallback to stateless replay from stored turns if previous_interaction_id expired (400/404)
+      const msg = err instanceof Error ? err.message.toLowerCase() : '';
+      if (session.interactionId && (msg.includes('404') || msg.includes('400') || msg.includes('not_found'))) {
+        const recent = session.turns.slice(-12);
+        const transcript = recent
+          .map((t) => `${t.role === 'user' ? 'User' : 'Assistant'}: ${t.text}`)
+          .join('\n\n');
+        const replayInput = transcript
+          ? `Previous conversation:\n${transcript}\n\nUser: ${userMessage}`
+          : userMessage;
+        result = await runInteractionStream(replayInput, undefined);
+      } else {
+        throw err;
+      }
+    }
+
+    const cleanReply = result.fullReply.trim();
+    if (cleanReply) {
+      session.interactionId = result.nextInteractionId || session.interactionId;
+      session.turns.push({ role: 'user', text: userMessage }, { role: 'assistant', text: cleanReply });
+      if (session.turns.length > 24) {
+        session.turns = session.turns.slice(-24);
+      }
+    }
+    return { sessionId, reply: cleanReply };
+  } catch (err) {
+    if (err instanceof ClientError) throw err;
+    if (err instanceof Error && err.name === 'AbortError') throw err;
+    const msg = err instanceof Error ? err.message : String(err);
+    const lower = msg.toLowerCase();
+    if (lower.includes('api_key') || lower.includes('permission_denied') || lower.includes('403')) {
+      throw new ClientError(
+        503,
+        isAr
+          ? 'مفتاح GEMINI_API_KEY غير صالح أو غير مصرح به. يرجى التحقق منه في Settings > Secrets.'
+          : 'AI API key is invalid or unauthorized. Please check GEMINI_API_KEY in Settings > Secrets.'
+      );
+    }
+    if (lower.includes('resource_exhausted') || lower.includes('429')) {
+      throw new ClientError(429, isAr ? 'تم تجاوز حد الطلبات مؤقتاً. حاول بعد لحظات.' : 'AI rate limit reached. Please wait a moment and try again.');
+    }
+    throw new ClientError(502, isAr ? 'تعذر الحصول على رد من المساعد الذكي.' : 'Chat assistant failed due to an upstream error.');
   }
 }

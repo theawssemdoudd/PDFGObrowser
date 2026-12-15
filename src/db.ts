@@ -201,8 +201,25 @@ let dbPromise: Promise<Db> | null = null;
 export function getDb(): Promise<Db> {
   if (!dbPromise) {
     dbPromise = (async () => {
-      const url = process.env.DATABASE_URL;
-      const db = url ? await openPostgres(url) : await openSqlite();
+      const url = process.env.DATABASE_URL?.trim();
+      if (url) {
+        let pgDb: Db | null = null;
+        try {
+          pgDb = await openPostgres(url);
+          for (const stmt of SCHEMA) await pgDb.run(stmt);
+          return pgDb;
+        } catch (err) {
+          await pgDb?.close().catch(() => {});
+          const isHostedProd =
+            process.env.NODE_ENV === 'production' ||
+            Boolean(process.env.VERCEL || process.env.RENDER || process.env.RAILWAY_ENVIRONMENT || process.env.FLY_APP_NAME);
+          if (isHostedProd) throw err;
+          console.warn(
+            `[pdfgo] PostgreSQL unavailable in dev (${err instanceof Error ? err.message : String(err)}); falling back to local SQLite.`
+          );
+        }
+      }
+      const db = await openSqlite();
       for (const stmt of SCHEMA) await db.run(stmt);
       return db;
     })();

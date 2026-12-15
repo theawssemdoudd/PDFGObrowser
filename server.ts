@@ -10,7 +10,7 @@ import { CATALOG } from './src/catalog.js';
 import { attachIdentity, createAuthRouter } from './src/auth.js';
 import { chargilyWebhook, createBillingRouter, stripeWebhook } from './src/billing.js';
 import { checkUploads, quotaPrecheck, recordSuccess } from './src/quota.js';
-import { runAiImageTune, runAiPdfAssistant, type AiPdfTask } from './src/ai.js';
+import { runAiImageTune, runAiPdfAssistant, streamAiChat, type AiPdfTask } from './src/ai.js';
 import { ClientError, convertFiles, findBinary } from './src/converter.js';
 import {
   buildLlmsTxt,
@@ -399,6 +399,87 @@ app.post('/api/ai/image-tune', convertLimiter, attachIdentity, quotaPrecheck(MAX
     if (file?.path) {
       await fs.rm(file.path, { force: true }).catch(() => {});
     }
+  }
+});
+
+app.post('/api/ai/chat', convertLimiter, attachIdentity, async (req: Request, res: Response) => {
+  const abortCtl = new AbortController();
+  const onClose = () => {
+    if (!res.writableEnded) abortCtl.abort();
+  };
+  res.on('close', onClose);
+
+  let sseStarted = false;
+  try {
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    if (!message) {
+      res.status(400).json({ detail: 'Please enter a message.' });
+      return;
+    }
+    if (!process.env.GEMINI_API_KEY?.trim()) {
+      const isAr = req.body?.ui_lang === 'ar';
+      res.status(503).json({
+        detail: isAr
+          ? 'مساعد الدردشة يتطلب إضافة GEMINI_API_KEY في الإعدادات (Settings > Secrets).'
+          : 'Chat assistant requires GEMINI_API_KEY in Settings > Secrets.',
+      });
+      return;
+    }
+
+    const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId : undefined;
+    const uiLang = req.body?.ui_lang === 'ar' ? 'ar' : 'en';
+    const currentTool =
+      req.body?.currentTool && typeof req.body.currentTool.slug === 'string'
+        ? {
+            slug: String(req.body.currentTool.slug).slice(0, 80),
+            title: String(req.body.currentTool.title || req.body.currentTool.slug).slice(0, 120),
+          }
+        : undefined;
+
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+    sseStarted = true;
+
+    const out = await streamAiChat({
+      sessionId,
+      ownerKey: req.pdfgo?.usageKey || `ip:${req.ip || 'unknown'}`,
+      message,
+      uiLang,
+      currentTool,
+      signal: abortCtl.signal,
+      onDelta(delta) {
+        if (!res.writableEnded && !abortCtl.signal.aborted) {
+          res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+        }
+      },
+    });
+
+    if (!res.writableEnded && !abortCtl.signal.aborted) {
+      res.write(`data: ${JSON.stringify({ done: true, sessionId: out.sessionId })}\n\n`);
+      res.end();
+    }
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      if (sseStarted && !res.writableEnded) res.end();
+      return;
+    }
+    const detail = err instanceof ClientError ? err.message : 'Chat assistant failed unexpectedly.';
+    const status = err instanceof ClientError ? err.statusCode : 500;
+    if (sseStarted) {
+      if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify({ error: detail })}\n\n`);
+        res.end();
+      }
+      return;
+    }
+    if (!res.headersSent) {
+      res.status(status).json({ detail });
+    }
+  } finally {
+    res.off('close', onClose);
   }
 });
 
